@@ -1,0 +1,699 @@
+/* =============================
+   LISTADO DE PUBLICACIONES
+   ============================= */
+
+.publications-container {
+    /* max-width: 1200px; Removed to match dashboard full width */
+    margin: 0 auto;
+    padding: 1.5rem;
+    animation: fadeIn 0.4s ease-out;
+    width: 100%;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.panel {
+    /* max-width: 1120px; Removed to match dashboard full width */
+    margin: 0 auto;
+    padding: 1.75rem 1.75rem 2rem;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.06);
+    border: 1px solid rgba(15, 23, 42, 0.02);
+    width: 100%;
+}
+
+/* Header acciones (título + botones) */
+.panel-header-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.panel-header-actions h2 {
+    font-size: 1.4rem;
+    margin: 0 0 0.25rem;
+    color: var(--ri-text, #1f2933);
+    font-weight: 700;
+}
+
+.panel-header-actions p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--ri-text-light, #6b7280);
+}
+
+.header-buttons {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.header-buttons form {
+    margin: 0;
+}
+
+/* Tabla */
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 14px;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.activity-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+}
+
+.activity-table thead {
+    background: #f3f4f6;
+}
+
+.activity-table th,
+.activity-table td {
+    padding: 0.85rem 1rem;
+    font-size: 0.9rem;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.activity-table th {
+    font-weight: 600;
+    color: #4b5563;
+    white-space: nowrap;
+}
+
+.activity-table tbody tr:nth-child(even) {
+    background: #f9fafb;
+}
+
+.activity-table tbody tr:hover {
+    background: #eef2ff;
+}
+
+/* Badges tipo de publicación */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-reporte {
+    background: rgba(37, 99, 235, 0.08);
+    color: #1d4ed8;
+}
+
+.badge-pdf {
+    background: rgba(220, 38, 38, 0.08);
+    color: #b91c1c;
+}
+
+.badge-imagen {
+    background: rgba(16, 185, 129, 0.08);
+    color: #047857;
+}
+
+.badge-informe {
+    background: rgba(139, 92, 246, 0.08);
+    color: #6d28d9;
+}
+
+/* Acciones en tabla */
+.table-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.btn-icon {
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+}
+
+.btn-edit {
+    background: #e5f3ff;
+    color: #1d4ed8;
+}
+
+.btn-edit:hover {
+    background: #d1e5ff;
+}
+
+.btn-delete {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.btn-delete:hover {
+    background: #fecaca;
+}
+
+/* =============================
+   FORMULARIOS (CREAR / EDITAR)
+   ============================= */
+
+.pub-form-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 1.75rem 1.25rem 3rem;
+}
+
+/* Encabezado del formulario */
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.page-header-text {
+    max-width: 70%;
+}
+
+.page-header h1 {
+    font-size: 1.6rem;
+    color: var(--ri-green-dark, #527a38);
+    margin: 0 0 0.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.page-header p {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--ri-text-light, #6b7280);
+}
+
+.page-header-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Card del formulario */
+.card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 2rem 2.25rem;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.06);
+    border: 1px solid rgba(15, 23, 42, 0.02);
+}
+
+/* Campos */
+.form-group {
+    margin-bottom: 1.4rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--ri-text, #111827);
+}
+
+.form-control {
+    width: 100%;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    background: #f9fafb;
+    transition: all 0.2s ease;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--ri-green, #7ba659);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(123, 166, 89, 0.2);
+}
+
+/* INPUT DE ARCHIVO BONITO */
+.form-control[type="file"] {
+    padding: 0.55rem 0.8rem;
+    border-radius: 12px;
+    background: #f9fafb;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+/* Botón "Seleccionar archivo" */
+.form-control[type="file"]::file-selector-button {
+    padding: 0.5rem 1.1rem;
+    margin-right: 0.75rem;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(
+        135deg,
+        var(--ri-green, #7ba659),
+        var(--ri-green-dark, #527a38)
+    );
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(123, 166, 89, 0.35);
+    transition: all 0.2s ease;
+}
+
+.form-control[type="file"]::file-selector-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(123, 166, 89, 0.45);
+}
+
+/* Por si algún navegador usa el viejo pseudo-elemento */
+.form-control[type="file"]::-webkit-file-upload-button {
+    padding: 0.5rem 1.1rem;
+    margin-right: 0.75rem;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(
+        135deg,
+        var(--ri-green, #7ba659),
+        var(--ri-green-dark, #527a38)
+    );
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(123, 166, 89, 0.35);
+    transition: all 0.2s ease;
+}
+
+.form-control[type="file"]::-webkit-file-upload-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(123, 166, 89, 0.45);
+}
+
+
+.form-control.is-invalid {
+    border-color: #dc2626;
+}
+
+.invalid-feedback {
+    color: #dc2626;
+    font-size: 0.8rem;
+    margin-top: 0.25rem;
+}
+
+/* fila doble (tipo + fecha) */
+.form-row {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 1.3rem;
+    margin-top: 0.5rem;
+}
+
+/* Archivo actual + hint */
+.current-file {
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+    color: #4b5563;
+}
+
+.current-file a {
+    color: var(--ri-green, #7ba659);
+    font-weight: 500;
+}
+
+.form-hint {
+    color: #6b7280;
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+}
+
+/* Acciones formulario */
+.form-actions {
+    margin-top: 2rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* =============================
+   RESPONSIVE
+   ============================= */
+
+@media (max-width: 992px) {
+    .panel {
+        max-width: 100%;
+        padding: 1.5rem 1.25rem 2rem;
+    }
+
+    .pub-form-container {
+        padding: 1.5rem 1rem 2.5rem;
+    }
+
+    .page-header-text {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .activity-table {
+        min-width: 600px;
+    }
+
+    .page-header {
+        flex-direction: column-reverse;
+        align-items: flex-start;
+    }
+
+    .page-header-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .card {
+        padding: 1.5rem 1.3rem;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .header-buttons {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .header-buttons .btn-primary,
+    .header-buttons .btn-secondary {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .activity-table {
+        min-width: 520px;
+    }
+
+    .card {
+        border-radius: 12px;
+    }
+
+    .form-control {
+        font-size: 16px; /* evita zoom en iOS */
+    }
+
+    .page-header h1 {
+        font-size: 1.4rem;
+    }
+}
+/* =============================
+   BOTONES GENERALES (panel)
+   ============================= */
+
+.btn-primary,
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.2rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+/* Botón principal (verde) */
+.btn-primary {
+    background: linear-gradient(135deg, var(--ri-green, #7ba659), var(--ri-green-dark, #527a38));
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(123, 166, 89, 0.35);
+}
+
+.btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(123, 166, 89, 0.4);
+}
+
+/* Botón secundario neutro */
+.btn-secondary {
+    background: #ffffff;
+    color: var(--ri-text-light, #6b7280);
+    border-color: #e5e7eb;
+}
+
+.btn-secondary:hover {
+    background: #f9fafb;
+    color: var(--ri-text, #111827);
+    border-color: #cbd5e1;
+}
+
+/* Botón especial YouTube (Sincronizar Videos) */
+.btn-youtube {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.btn-youtube:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+/* Botón/enlace "Ver archivo" dentro de la tabla */
+.link-file-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+    border: 1px solid rgba(123, 166, 89, 0.35);
+    color: var(--ri-green-dark, #527a38);
+    background: rgba(123, 166, 89, 0.05);
+}
+
+.link-file-btn:hover {
+    background: rgba(123, 166, 89, 0.12);
+}
+
+/* En pantallas pequeñas los botones del header a ancho completo */
+@media (max-width: 768px) {
+    .header-buttons .btn-primary,
+    .header-buttons .btn-secondary {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* =============================
+   PAGINACIÓN MODERNA
+   ============================= */
+
+.pagination-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 2rem;
+    padding: 1rem 0;
+}
+
+/* Contenedor de paginación de Laravel */
+.pagination-wrapper nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Lista de paginación */
+.pagination-wrapper ul {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* Items de paginación */
+.pagination-wrapper li {
+    margin: 0;
+}
+
+/* Links y spans de paginación */
+.pagination-wrapper a,
+.pagination-wrapper span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 0.75rem;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid transparent;
+}
+
+/* Links normales (números de página) */
+.pagination-wrapper a {
+    background: #ffffff;
+    color: #6b7280;
+    border-color: #e5e7eb;
+}
+
+.pagination-wrapper a:hover {
+    background: #f9fafb;
+    color: var(--ri-green-dark, #527a38);
+    border-color: var(--ri-green, #7ba659);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(123, 166, 89, 0.2);
+}
+
+/* Página activa */
+.pagination-wrapper .active span,
+.pagination-wrapper span[aria-current="page"] {
+    background: linear-gradient(135deg, var(--ri-green, #7ba659), var(--ri-green-dark, #527a38));
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(123, 166, 89, 0.35);
+}
+
+/* Botones Anterior/Siguiente */
+.pagination-wrapper a[rel="prev"],
+.pagination-wrapper a[rel="next"] {
+    background: #ffffff;
+    color: var(--ri-green-dark, #527a38);
+    border-color: #e5e7eb;
+    font-weight: 600;
+    padding: 0 1rem;
+}
+
+.pagination-wrapper a[rel="prev"]:hover,
+.pagination-wrapper a[rel="next"]:hover {
+    background: var(--ri-green, #7ba659);
+    color: #ffffff;
+    border-color: var(--ri-green-dark, #527a38);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(123, 166, 89, 0.3);
+}
+
+/* Botones deshabilitados */
+.pagination-wrapper .disabled span,
+.pagination-wrapper span[aria-disabled="true"] {
+    background: #f9fafb;
+    color: #d1d5db;
+    border-color: #e5e7eb;
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Puntos suspensivos (...) */
+.pagination-wrapper .disabled:not([rel]) span {
+    background: transparent;
+    border-color: transparent;
+    color: #9ca3af;
+    cursor: default;
+}
+
+/* SVG icons en anterior/siguiente */
+.pagination-wrapper svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .pagination-wrapper a,
+    .pagination-wrapper span {
+        min-width: 36px;
+        height: 36px;
+        font-size: 0.85rem;
+        padding: 0 0.5rem;
+    }
+
+    .pagination-wrapper {
+        margin-top: 1.5rem;
+        padding: 0.5rem 0;
+    }
+
+    /* Reducir gap entre elementos */
+    .pagination-wrapper ul {
+        gap: 0.3rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .pagination-wrapper a,
+    .pagination-wrapper span {
+        min-width: 32px;
+        height: 32px;
+        font-size: 0.8rem;
+        padding: 0 0.4rem;
+    }
+
+    .pagination-wrapper {
+        margin-top: 1.25rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Reducir gap aún más en móviles pequeños */
+    .pagination-wrapper ul {
+        gap: 0.25rem;
+    }
+
+    /* Botones de navegación más compactos */
+    .pagination-wrapper a[rel="prev"],
+    .pagination-wrapper a[rel="next"] {
+        padding: 0 0.5rem;
+    }
+
+    /* Ocultar algunos números intermedios si hay muchas páginas */
+    .pagination-wrapper li:not(.active):not(:first-child):not(:last-child):not(:nth-child(2)):not(:nth-last-child(2)) span {
+        display: none;
+    }
+}
+
+@media (max-width: 400px) {
+    .pagination-wrapper a,
+    .pagination-wrapper span {
+        min-width: 28px;
+        height: 28px;
+        font-size: 0.75rem;
+        padding: 0 0.3rem;
+    }
+
+    .pagination-wrapper ul {
+        gap: 0.2rem;
+    }
+
+    /* En pantallas muy pequeñas, mostrar solo página actual y vecinas */
+    .pagination-wrapper nav {
+        width: 100%;
+        overflow-x: auto;
+    }
+}

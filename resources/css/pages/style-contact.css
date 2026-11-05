@@ -1,0 +1,619 @@
+/* ===================================
+   Sección de Contacto - Red de Integridad
+   =================================== */
+
+/* Wrapper general */
+.contact-section {
+    padding-top: 40px;
+    padding-bottom: 60px;
+}
+
+/* Encabezado de sección */
+.section-header {
+    text-align: center;
+    margin-bottom: 60px;
+    padding: 0 24px;
+    animation: fadeInUp 0.8s ease-out;
+}
+
+/* Badge encima del título */
+.section-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(146, 180, 89, 0.12);
+    color: #4b5563;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 12px;
+}
+
+.section-badge i {
+    color: #92b459;
+}
+
+/* Título y texto */
+.section-header h2 {
+    font-size: 3rem;
+    font-weight: 800;
+    color: #1e293b;
+    background: linear-gradient(135deg, #92b459 0%, #bc9865 50%, #92b459 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-top: 40px;
+    margin-bottom: 10px;
+}
+
+.section-header p {
+    font-size: 1.3rem;
+    color: #64748b;
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.6;
+}
+
+/* Layout principal */
+.contact-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 60px;
+    align-items: start;
+    margin-bottom: 50px;
+}
+
+/* ==============================
+   Formulario
+   ============================== */
+
+.contact-form {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border-radius: 24px;
+    padding: 50px 40px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow:
+        0 15px 40px rgba(49, 73, 115, 0.1),
+        0 3px 10px rgba(49, 73, 115, 0.06);
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.8s ease-out 0.2s both;
+}
+
+.contact-form::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 100%;
+    background: linear-gradient(135deg, #92b459 0%, #bc9865 50%, #92b459 100%);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.form-group {
+    margin-bottom: 30px;
+    position: relative;
+}
+
+.form-group label {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 10px;
+    transition: color 0.3s ease;
+    cursor: pointer;
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: 16px 20px;
+    border: 2px solid #e5e7eb;
+    border-radius: 12px;
+    font-size: 1rem;
+    color: #374151;
+    background: rgba(255, 255, 255, 0.8);
+    transition: all 0.3s ease;
+    font-family: inherit;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+    color: #9ca3af;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: #92b459;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 3px rgba(146, 180, 89, 0.1);
+}
+
+.form-group textarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+/* Estados de validación nativos */
+.form-group input:invalid:not(:focus):not(:placeholder-shown),
+.form-group textarea:invalid:not(:focus):not(:placeholder-shown) {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.05);
+}
+
+.form-group input:valid:not(:focus):not(:placeholder-shown),
+.form-group textarea:valid:not(:focus):not(:placeholder-shown) {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.05);
+}
+
+/* Checkbox de términos */
+.form-checkbox {
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 30px;
+}
+
+.form-checkbox input[type="checkbox"] {
+    margin-right: 12px;
+    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    accent-color: #92b459;
+    flex-shrink: 0;
+}
+
+.form-checkbox label {
+    font-size: 0.95rem;
+    color: #4b5563;
+    line-height: 1.5;
+    cursor: pointer;
+    margin-bottom: 0;
+    user-select: none;
+}
+
+/* Botón de envío */
+.btn-primary {
+    width: 100%;
+    padding: 16px 24px;
+    background: linear-gradient(135deg, #92b459 0%, #7a9a4a 100%);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 25px rgba(146, 180, 89, 0.4);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-primary i {
+    margin-right: 8px;
+}
+
+.btn-primary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 35px rgba(146, 180, 89, 0.6);
+    background: linear-gradient(135deg, #7a9a4a 0%, #6a8a3a 100%);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+}
+
+.btn-primary:focus {
+    outline: 2px solid #92b459;
+    outline-offset: 2px;
+}
+
+/* Texto pequeño bajo el botón */
+.form-small-text {
+    margin-top: 14px;
+    font-size: 0.9rem;
+    color: #6b7280;
+    text-align: center;
+}
+
+/* ==============================
+   Información de Contacto
+   ============================== */
+
+.contact-info {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border-radius: 24px;
+    padding: 50px 40px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow:
+        0 15px 40px rgba(49, 73, 115, 0.1),
+        0 3px 10px rgba(49, 73, 115, 0.06);
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.8s ease-out 0.4s both;
+}
+
+.contact-info::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 100%;
+    background: linear-gradient(135deg, #92b459 0%, #bc9865 50%, #92b459 100%);
+}
+
+.info-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 35px;
+    position: relative;
+}
+
+.info-item:last-child {
+    margin-bottom: 0;
+}
+
+/* Icono a la izquierda */
+.info-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(146, 180, 89, 0.12);
+    color: #7a9a4a;
+    flex-shrink: 0;
+    font-size: 1.1rem;
+}
+
+.info-item h4 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1e293b;
+    background: linear-gradient(135deg, #92b459 0%, #bc9865 50%, #92b459 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+}
+
+.info-item p {
+    font-size: 1.1rem;
+    color: #4b5563;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.info-hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.9rem;
+    color: #6b7280;
+}
+
+/* Redes sociales */
+.social-links {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.info-email {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.social-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, #92b459 0%, #bc9865 50%, #92b459 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: all 0.3s ease;
+    text-align: center;
+}
+
+.social-link:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 8px 20px rgba(146, 180, 89, 0.3);
+}
+
+.social-link:focus {
+    outline: 2px solid #92b459;
+    outline-offset: 2px;
+}
+
+/* ==============================
+   Notificaciones (abajo derecha)
+   ============================== */
+
+.notification {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    padding: 18px 22px;
+    border-radius: 18px;
+    color: white;
+    font-weight: 600;
+    font-size: 1rem;
+    z-index: 10000;
+    max-width: 380px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    animation: slideInBottom 0.4s ease-out;
+    box-shadow:
+        0 15px 40px rgba(146, 180, 89, 0.3),
+        0 3px 10px rgba(146, 180, 89, 0.2);
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.notification.success {
+    background: linear-gradient(135deg, #92b459 0%, #7a9a4a 100%);
+}
+
+.notification.error {
+    background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+}
+
+.notification-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.notification-title {
+    font-weight: 700;
+    margin-bottom: 2px;
+}
+
+.notification-message {
+    font-weight: 500;
+}
+
+/* ==============================
+   Animaciones
+   ============================== */
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes ripple {
+    to {
+        width: 200px;
+        height: 200px;
+        opacity: 0;
+    }
+}
+
+@keyframes slideInBottom {
+    from {
+        transform: translateY(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideOutBottom {
+    from {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateY(100%);
+        opacity: 0;
+    }
+}
+
+/* ==============================
+   Responsive
+   ============================== */
+
+@media (max-width: 1024px) {
+    .section-header h2 {
+        font-size: 2.5rem;
+    }
+
+    .section-header p {
+        font-size: 1.2rem;
+    }
+
+    .contact-container {
+        gap: 50px;
+        padding: 0 20px;
+    }
+
+    .contact-form,
+    .contact-info {
+        padding: 45px 35px;
+    }
+}
+
+@media (max-width: 768px) {
+    .section-header {
+        margin-bottom: 50px;
+    }
+
+    .section-header h2 {
+        font-size: 2.2rem;
+    }
+
+    .section-header p {
+        font-size: 1.1rem;
+    }
+
+    .section-badge {
+        font-size: 0.8rem;
+    }
+
+    .contact-container {
+        grid-template-columns: 1fr;
+        gap: 40px;
+        padding: 0 16px;
+    }
+
+    .contact-form,
+    .contact-info {
+        padding: 40px 30px;
+        border-radius: 20px;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .form-group {
+        margin-bottom: 25px;
+    }
+
+    .form-checkbox {
+        margin-bottom: 25px;
+    }
+
+    .info-item {
+        margin-bottom: 30px;
+    }
+
+    .info-item h4 {
+        font-size: 1.2rem;
+    }
+
+    .info-item p {
+        font-size: 1rem;
+    }
+
+    .notification {
+        right: 16px;
+        left: 16px;
+        max-width: none;
+        bottom: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .section-header h2 {
+        font-size: 2rem;
+    }
+
+    .section-header p {
+        font-size: 1rem;
+    }
+
+    .contact-form,
+    .contact-info {
+        padding: 35px 25px;
+        border-radius: 16px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+        padding: 14px 18px;
+    }
+
+    .social-buttons {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .social-link {
+        width: 36px;
+        height: 36px;
+    }
+
+    .notification {
+        padding: 16px 20px;
+        font-size: 0.9rem;
+        bottom: 12px;
+        right: 12px;
+        left: 12px;
+    }
+}
+
+/* ==============================
+   Soporte navegadores antiguos
+   ============================== */
+
+@supports not (backdrop-filter: blur(15px)) {
+    .contact-form,
+    .contact-info {
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+    }
+
+    .notification {
+        background: #92b459;
+    }
+
+    .notification.error {
+        background: #dc2626;
+    }
+}
+
+@supports not (background-clip: text) {
+    .section-header h2,
+    .info-item h4 {
+        background: none;
+        -webkit-text-fill-color: initial;
+    }
+
+    .section-header h2,
+    .info-item h4 {
+        color: #92b459;
+    }
+}

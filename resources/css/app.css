@@ -1,0 +1,32 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap");
+@import 'tailwindcss';
+
+/* General Styles */
+/* @import "./general.css"; */
+
+/* Partials */
+/* @import "./partials/style-header.css";
+@import "./partials/style-footer.css";
+@import "./partials/style-navar.css";
+@import "./partials/style-carruseles.css";
+@import "./partials/style-servicesModal.css";
+@import "./partials/style-pastSecretarios.css"; */
+
+/* Pages */
+/* @import "./pages/style-home.css";
+@import "./pages/style-services.css";
+@import "./pages/style-publications.css";
+@import "./pages/style-observatory.css";
+@import "./pages/style-contact.css";
+@import "./pages/style-about.css"; */
+
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}

@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /login
+Disallow: /dashboard
+Disallow: /publications
+Disallow: /users
+Disallow: /correo
+Disallow: /videos
+
+Sitemap: https://www.reddeintegridadlambayeque.org/sitemap.xml

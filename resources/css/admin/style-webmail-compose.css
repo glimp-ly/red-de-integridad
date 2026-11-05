@@ -1,0 +1,306 @@
+/* ========================================
+   WEBMAIL COMPOSE - ESTILO
+   ======================================== */
+
+/* Contenedor principal */
+.webmail-compose-wrapper {
+    /* antes: max-width: 1000px; */
+    max-width: 1320px;          /* más ancho en desktop */
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 1.25rem;         /* evita que pegue a los bordes */
+}
+
+/* Card de composición */
+.webmail-compose-card {
+    width: 100%;
+    background: linear-gradient(145deg, #fdfdf9, #f6f9ef);
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(209, 213, 219, 0.5);
+    box-shadow: var(--shadow-soft);
+    padding: 2rem;
+}
+
+.webmail-compose-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid rgba(123, 166, 89, 0.15);
+}
+
+.webmail-compose-icon {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--ri-green), var(--ri-green-dark));
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.3rem;
+    box-shadow: 0 8px 20px rgba(123, 166, 89, 0.3);
+}
+
+.webmail-compose-header h3 {
+    font-size: 1.3rem;
+    color: var(--ri-green-dark);
+    font-weight: 600;
+}
+
+/* Form groups */
+.webmail-compose-form-group {
+    margin-bottom: 1.5rem;
+}
+
+.webmail-compose-form-group label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--ri-text);
+    margin-bottom: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.webmail-compose-form-group input[type="email"],
+.webmail-compose-form-group input[type="text"] {
+    width: 100%;
+    padding: 0.8rem 1.1rem;
+    border: 1.5px solid rgba(0, 0, 0, 0.1);
+    border-radius: var(--radius-md);
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: white;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.webmail-compose-form-group input:focus {
+    outline: none;
+    border-color: var(--ri-green);
+    box-shadow: 0 0 0 3px rgba(123, 166, 89, 0.1);
+}
+
+.webmail-compose-form-group textarea {
+    width: 100%;
+    padding: 1rem 1.1rem;
+    border: 1.5px solid rgba(0, 0, 0, 0.1);
+    border-radius: var(--radius-md);
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: white;
+    resize: vertical;
+    height: 120px;
+    min-height: 120px;
+    line-height: 1.6;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.webmail-compose-form-group textarea:focus {
+    outline: none;
+    border-color: var(--ri-green);
+    box-shadow: 0 0 0 3px rgba(123, 166, 89, 0.1);
+}
+
+/* Placeholder styling */
+.webmail-compose-form-group input::placeholder,
+.webmail-compose-form-group textarea::placeholder {
+    color: #9ca3af;
+    font-style: italic;
+}
+
+/* Character counter (optional) */
+.webmail-char-counter {
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--ri-text-light);
+    margin-top: 0.4rem;
+}
+
+/* Alert de error */
+.webmail-compose-alert-danger {
+    background: linear-gradient(135deg, #fee2e2, #fecaca);
+    border: 1px solid #fca5a5;
+    border-left: 4px solid #ef4444;
+    color: #991b1b;
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-md);
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.webmail-compose-alert-danger i {
+    font-size: 1.2rem;
+    color: #dc2626;
+}
+
+/* Form actions */
+.webmail-compose-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    /* margin-top: 2rem; */
+    padding-top: 1rem;
+    border-top: 2px solid rgba(123, 166, 89, 0.1);
+}
+
+.webmail-compose-actions-left {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.webmail-compose-actions-right {
+    display: flex;
+    gap: 0.75rem;
+}
+
+/* Botón enviar */
+.btn-send {
+    border-radius: 999px;
+    padding: 0.7rem 1.8rem;
+    font-size: 0.92rem;
+    border: none;
+    background: linear-gradient(135deg, var(--ri-green), var(--ri-green-dark));
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: pointer;
+    font-weight: 600;
+    box-shadow: 0 10px 24px rgba(123, 166, 89, 0.35);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.btn-send:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(123, 166, 89, 0.45);
+}
+
+.btn-send:active {
+    transform: translateY(0);
+}
+
+.btn-send i {
+    font-size: 1rem;
+}
+
+/* Botón cancelar */
+.btn-cancel {
+    border-radius: 999px;
+    padding: 0.7rem 1.5rem;
+    font-size: 0.88rem;
+    border: 1.5px solid rgba(0, 0, 0, 0.15);
+    background: white;
+    color: var(--ri-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+}
+
+.btn-cancel:hover {
+    background: #f3f4f6;
+    border-color: rgba(0, 0, 0, 0.25);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.1);
+}
+
+/* Draft indicator (visual only) */
+.webmail-draft-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--ri-text-light);
+}
+
+.webmail-draft-indicator i {
+    color: var(--ri-orange);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* Loading state */
+.btn-send:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .webmail-compose-card {
+        padding: 1.5rem;
+    }
+
+    .webmail-compose-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .webmail-compose-actions-left,
+    .webmail-compose-actions-right {
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .btn-send,
+    .btn-cancel {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .webmail-compose-card {
+        padding: 1.25rem;
+    }
+
+    .webmail-compose-header {
+        margin-bottom: 1.5rem;
+    }
+
+    .webmail-compose-header h3 {
+        font-size: 1.1rem;
+    }
+
+    .webmail-compose-form-group textarea {
+        min-height: 220px;
+    }
+}
+
+/* Grid layout para desktop */
+.webmail-compose-grid {
+    display: grid;
+    grid-template-columns: 1fr;  /* mobile: 1 columna */
+    gap: 1.5rem;
+}
+
+.webmail-span-2 {
+    grid-column: 1 / -1;
+}
+
+/* Desktop / laptops */
+@media (min-width: 992px) {
+    .webmail-compose-grid {
+        grid-template-columns: 1fr 1fr; /* 2 columnas */
+        gap: 1.5rem 2rem;
+    }
+}
+
