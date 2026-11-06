@@ -9,6 +9,39 @@
 
 ## About Laravel
 
+## API de declaraciones juradas de intereses
+
+`GET /api/declaraciones` consulta declaraciones publicadas por la Contraloría, filtradas por entidad y por **año de presentación**. Este módulo es independiente de las obras públicas y de los CUI.
+
+Fuente: [Plataforma Nacional de Datos Abiertos](https://www.datosabiertos.gob.pe/dataset/declaraciones-juradas-de-intereses-presentadas-ante-la-contralor%C3%ADa). El CSV configurado corresponde al corte del **28 de octubre de 2026**. Se importan solamente las entidades que figuran en `config/declaraciones.php`; por ahora son el Gobierno Regional de Lambayeque y las municipalidades provinciales de Chiclayo, Ferreñafe y Lambayeque. La lista no representa todavía a todas las entidades de la región. Para ampliarla, comprueba primero el nombre exacto de cada entidad en el CSV oficial.
+
+### Preparar e importar
+
+Con el entorno Docker del proyecto:
+
+```bash
+docker compose up --build -d
+docker compose exec app php artisan migrate
+docker compose exec app php artisan declaraciones:importar
+```
+
+El último comando descarga el CSV oficial (aproximadamente 285 MB), lo lee por filas, valida las 11 columnas y las fechas, y reemplaza los registros anteriores solo después de terminar la lectura. Si falla la descarga, baja el archivo desde el enlace de la fuente y usa `php artisan declaraciones:importar /ruta/al/ListadoDDJJ.csv`. El CSV y `.env` no se suben al repositorio. El proceso informa cuántas filas se importaron y cuántas se descartaron por errores.
+
+Cuando la Contraloría publique un nuevo corte, actualiza la URL y la fecha en `config/declaraciones.php` antes de volver a importar. Si cambia el formato de columnas, la importación se detiene y conserva los datos previos.
+
+### Consultar
+
+```text
+GET /api/declaraciones?anio=2026
+GET /api/declaraciones?entidad=MUNICIPALIDAD%20PROVINCIAL%20DE%20CHICLAYO&anio=2026&pagina=1
+```
+
+Por defecto se consulta `GOBIERNO REGIONAL LAMBAYEQUE`; cada página contiene hasta 20 resultados. La respuesta incluye el código de declaración, datos públicos del declarante, entidad, cargo, fechas, fuente, corte del archivo y paginación. Una entidad fuera de la lista o un parámetro inválido devuelve HTTP 422. No se consultan el login, CAPTCHA ni endpoints privados de SIDJI.
+
+---
+
+## About Laravel
+
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
 - [Simple, fast routing engine](https://laravel.com/docs/routing).
