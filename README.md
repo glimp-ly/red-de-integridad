@@ -1,61 +1,144 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Red de Integridad Lambayeque
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Plataforma web institucional y panel administrativo de la **Red de Integridad Lambayeque**, desarrollada con **Laravel 12** bajo una arquitectura monolítica MVC con capa de servicios, renderizado en servidor mediante **Blade** y compilación de assets con **Vite** y **Tailwind CSS 4**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack Tecnológico
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Backend:** PHP 8.2+ (imagen Docker PHP 8.4 CLI Alpine), Laravel Framework 12
+- **Base de datos:** MariaDB 11.4 / MySQL (Eloquent ORM)
+- **Frontend:** Blade, Vite 7, Tailwind CSS 4, Axios
+- **Autorización y roles:** `spatie/laravel-permission`
+- **Correo / Webmail:** `webklex/laravel-imap` (cliente IMAP) e integración opcional con API UAPI de cPanel
+- **Pruebas:** Pest / PHPUnit
+- **Contenedores:** Docker y Docker Compose (`app` + `db`)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Arquitectura y Módulos
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+El proyecto sigue el patrón **MVC + Capa de Servicios (`app/Services`)**:
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### Sitio Público (`routes/web.php` / `PageController`)
+- **`/`** — Página de inicio (`home`)
+- **`/quienes-somos`** — Información institucional
+- **`/que-hacemos`** — Servicios y líneas de acción
+- **`/publicaciones`** — Repositorio de publicaciones y últimos videos del canal de YouTube (vía feed RSS en `App\Services\YoutubeRss`)
+- **`/actividades`** — Agenda y registro paginado de actividades
+- **`/observatorio`** — Publicaciones y recursos del observatorio
+- **`/contacto`** — Formulario de contacto con envío por correo (`Mail`)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Panel Administrativo (protegido por middleware `admin`)
+- **`/login`** y **`/logout`** — Autenticación de usuarios
+- **`/dashboard`** — Resumen de publicaciones, registros recientes y usuarios administradores
+- **`/publications`** — CRUD de publicaciones y sincronización de videos (`POST /publications/refresh-videos`, `/videos`)
+- **`/users`** — Gestión de usuarios administradores
+- **`/admin/actividades`** — CRUD de actividades
+- **`/admin/observatorios`** — CRUD de recursos del observatorio
+- **`/correo`** — Cliente webmail integrado sobre IMAP (`/correo/login`, `/correo/compose`, `/correo/send`, lectura y eliminación de mensajes/conversaciones)
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Estructura del Proyecto
 
-### Premium Partners
+```text
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── Admin/          # Dashboard, Publications, Users, Actividades, Observatorios, Correo
+│   │   │   ├── AuthController.php
+│   │   │   ├── PageController.php
+│   │   │   └── YoutubeController.php
+│   │   └── Requests/Auth/
+│   ├── Models/                 # User, Publication, Actividad, Observatory
+│   ├── Providers/
+│   └── Services/               # YoutubeRss, CPanelService
+├── bootstrap/                  # Configuración de rutas y middlewares (alias/grupo admin)
+├── config/                     # Configuración de Laravel y servicios externos
+├── database/
+│   ├── migrations/             # Tablas base, permisos Spatie, publications, actividades, observatorios
+│   └── seeders/                # RolesAndAdminSeeder, RoleSeeder
+├── docker/php/Dockerfile       # Imagen PHP 8.4 Alpine con extensiones y Composer
+├── resources/
+│   ├── css/                    # Estilos por módulo (público, admin, webmail)
+│   ├── js/                     # Scripts por página y panel admin
+│   └── views/                  # Plantillas Blade (pages, admin, layouts, partials)
+├── routes/
+│   ├── web.php                 # Rutas públicas y administrativas
+│   └── console.php             # Comandos Artisan
+├── docker-compose.yml
+├── package.json
+└── vite.config.js
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+---
 
-## Contributing
+## Instalación y Puesta en Marcha
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Opción 1: Con Docker (Recomendado)
 
-## Code of Conduct
+1. **Configurar variables de entorno:**
+   ```bash
+   cp .env.example .env
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. **Construir y levantar los contenedores:**
+   ```bash
+   docker compose up -d --build
+   ```
+   - La aplicación queda expuesta en `http://localhost:8000` (configurable con `APP_PORT`).
+   - MariaDB 11.4 queda accesible desde el host en el puerto `3307` (`FORWARD_DB_PORT`) y internamente en `db:3306`.
 
-## Security Vulnerabilities
+3. **Instalar dependencias, migrar base de datos y compilar assets:**
+   ```bash
+   docker exec -it red_integridad_app composer install
+   docker exec -it red_integridad_app php artisan key:generate
+   docker exec -it red_integridad_app php artisan migrate --seed
+   docker exec -it red_integridad_app php artisan storage:link
+   npm install && npm run build
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+> El seeder (`RolesAndAdminSeeder`) crea el rol `admin` y el usuario administrador inicial usando `ADMIN_EMAIL` y `ADMIN_PASSWORD` definidos en `.env`.
 
-## License
+### Opción 2: Entorno Local (sin Docker)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Requisitos: PHP 8.2+, Composer, Node.js/NPM y MySQL/MariaDB.
+
+```bash
+cp .env.example .env
+# Ajustar DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME y DB_PASSWORD en .env
+composer run setup
+php artisan db:seed
+composer run dev
+```
+
+---
+
+## Variables de Entorno Relevantes (`.env.example`)
+
+| Variable | Descripción |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a MariaDB/MySQL |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Credenciales del administrador generado por `RolesAndAdminSeeder` |
+| `YOUTUBE_CHANNEL_ID`, `YOUTUBE_FEED_TTL` | ID del canal y TTL de caché (en minutos) para `YoutubeRss` |
+| `IMAP_HOST`, `IMAP_PORT`, `IMAP_ENCRYPTION`, `IMAP_PROTOCOL` | Configuración del cliente Webmail IMAP (`/correo`) |
+| `CPANEL_HOST`, `CPANEL_USER`, `CPANEL_TOKEN` | Credenciales opcionales para gestión de cuentas vía `CPanelService` |
+
+---
+
+## Comandos Útiles y Pruebas
+
+- **Compilar assets en desarrollo / producción:**
+  ```bash
+  npm run dev
+  npm run build
+  ```
+- **Ejecutar pruebas automatizadas:**
+  ```bash
+  docker exec -it red_integridad_app php artisan test
+  ```
+- **Formateo de código PHP (Laravel Pint):**
+  ```bash
+  docker exec -it red_integridad_app ./vendor/bin/pint
+  ```
