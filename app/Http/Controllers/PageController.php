@@ -16,6 +16,11 @@ class PageController extends Controller
         return view('home');
     }
 
+    // Buscador de Obras Públicas - INFOBRAS
+    public function buscadorObras() {
+        return view('pages.buscador-infobras');
+    }
+
     // Página ¿QUIÉNES SOMOS?
     public function about() {
         return view('pages.about');
