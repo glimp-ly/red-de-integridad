@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\CorreoController;
 use App\Http\Controllers\Admin\ObservatoryController;
 use App\Http\Controllers\Admin\ActividadController;
+use App\Http\Controllers\OecePerfilProvController;
 
 // Páginas públicas (ya tienen el middleware "web" por defecto)
 Route::get('/', [PageController::class, 'home'])->name('home');
@@ -21,6 +22,11 @@ Route::get('/veeduria', [PageController::class, 'veeduria'])->name('veeduria');
 Route::get('/contacto', [PageController::class, 'contact'])->name('contact');
 Route::post('/contacto', [PageController::class, 'processContact'])->name('contact.process');
 Route::get('/actividades', [PageController::class, 'actividades'])->name('actividades');
+
+// OECE - consulta de proveedor por CUI/identificador (endpoints aislados)
+Route::get('/oece', [OecePerfilProvController::class, 'form'])->name('oece.form');
+Route::get('/oece/proveedor', [OecePerfilProvController::class, 'consultar'])->name('oece.proveedor.consultar');
+Route::get('/oece/proveedor/{cui}', [OecePerfilProvController::class, 'show'])->name('oece.proveedor.show');
 
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
