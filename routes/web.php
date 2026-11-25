@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ActividadController;
 
 // Páginas públicas (ya tienen el middleware "web" por defecto)
 Route::get('/', [PageController::class, 'home'])->name('home');
+Route::view('/buscar-obra', 'pages.buscar-obra')->name('buscar-obra');
 Route::get('/quienes-somos', [PageController::class, 'about'])->name('about');
 Route::get('/que-hacemos', [PageController::class, 'services'])->name('services');
 Route::get('/publicaciones', [PageController::class, 'publications'])->name('publications');
