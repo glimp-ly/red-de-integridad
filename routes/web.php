@@ -13,6 +13,8 @@ use App\Http\Controllers\OecePerfilProvController;
 
 // Páginas públicas (ya tienen el middleware "web" por defecto)
 Route::get('/', [PageController::class, 'home'])->name('home');
+Route::get('/buscador-obras', [PageController::class, 'buscadorObras'])->name('buscador-obras');
+Route::get('/infobras', [PageController::class, 'buscadorObras'])->name('infobras');
 Route::get('/quienes-somos', [PageController::class, 'about'])->name('about');
 Route::get('/que-hacemos', [PageController::class, 'services'])->name('services');
 Route::get('/publicaciones', [PageController::class, 'publications'])->name('publications');
@@ -77,4 +79,13 @@ Route::middleware(['admin'])->group(function () {
     Route::post('/correo/conversation/delete', [CorreoController::class, 'deleteConversation'])->name('admin.webmail.deleteConversation');
     Route::post('/correo/logout', [CorreoController::class, 'logout'])->name('admin.webmail.logout');
 });
+
+// API INFOBRAS (Consumida por el Observatorio y componentes interactivos de la web)
+Route::prefix('api/infobras')->name('web.api.infobras.')->group(function () {
+    Route::get('/cui/{cui}', [\App\Http\Controllers\Api\InfobrasApiController::class, 'consultar'])->name('cui');
+    Route::post('/consultar', [\App\Http\Controllers\Api\InfobrasApiController::class, 'consultar'])->name('consultar');
+    Route::post('/consultar-lote', [\App\Http\Controllers\Api\InfobrasApiController::class, 'consultarLote'])->name('consultar-lote');
+    Route::get('/estado', [\App\Http\Controllers\Api\InfobrasApiController::class, 'estadoServicio'])->name('estado');
+});
+
 
