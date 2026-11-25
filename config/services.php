@@ -58,4 +58,8 @@ return [
         'user_agent' => env('INFOBRAS_USER_AGENT', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36'),
     ],
 
+    'mef_api' => [
+        'url' => rtrim((string) env('MEF_API_URL', ''), '/'),
+    ],
+
 ];
