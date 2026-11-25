@@ -54,6 +54,12 @@ class PageController extends Controller
         return view('pages.observatory', compact('observatorios'));
     }
 
+    // Página VEEDURÍA
+    public function veeduria()
+    {
+        return view('pages.veeduria');
+    }
+
     // Página CONTACTO
     public function contact() {
         return view('pages.contact');
