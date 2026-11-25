@@ -16,6 +16,30 @@ Plataforma web institucional y panel administrativo de la **Red de Integridad La
 
 ---
 
+## API de declaraciones juradas de intereses
+
+La página pública `/declaraciones` está enlazada desde el Observatorio. Consulta las declaraciones por medio de `GET /api/declaraciones`, con filtros por entidad y **año de presentación** y una búsqueda opcional por nombre, cargo o código de declaración. Compila los recursos con `npm ci` y `npm run build` para abrir la página con el entorno de Laravel.
+
+El mapa inicial incluye dos proyectos documentados en Lambayeque, con CUI y coordenadas de la ficha técnica del [Informe 047-2024-OCI/5304-SCC de la Contraloría](https://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2024CSI530400046&TIPOARCHIVO=ADJUNTO#page=15). Los proyectos que se muestran se definen en `resources/js/pages/declaraciones.js`. La API de declaraciones no contiene relaciones entre declarantes y obras. La cartografía base usa límites de [Natural Earth](https://www.naturalearthdata.com/) y [geoBoundaries](https://www.geoboundaries.org/api/current/gbOpen/PER/ADM1/), de dominio público. Leaflet se incluye con su licencia en `public/integridad/leaflet-LICENSE.txt`.
+
+Fuente: [Plataforma Nacional de Datos Abiertos](https://www.datosabiertos.gob.pe/dataset/declaraciones-juradas-de-intereses-presentadas-ante-la-contralor%C3%ADa). El CSV configurado corresponde al corte del **28 de octubre de 2026**. Se importan solamente las entidades que figuran en `config/declaraciones.php`; por ahora son el Gobierno Regional de Lambayeque y las municipalidades provinciales de Chiclayo, Ferreñafe y Lambayeque.
+
+### Preparar e importar
+
+```bash
+docker compose up --build -d
+docker compose exec app php artisan migrate
+docker compose exec app php artisan declaraciones:importar
+```
+
+```text
+GET /api/declaraciones?anio=2026
+GET /api/declaraciones?entidad=MUNICIPALIDAD%20PROVINCIAL%20DE%20CHICLAYO&anio=2026&pagina=1
+GET /api/declaraciones?q=Ana%20P%C3%A9rez&anio=2026
+```
+
+---
+
 ## Arquitectura y Módulos
 
 El proyecto sigue el patrón **MVC + Capa de Servicios (`app/Services`)**:

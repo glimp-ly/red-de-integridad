@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\DeclaracionJuradaController;
 use App\Http\Controllers\Api\InfobrasApiController;
 use App\Http\Controllers\Api\ProyectoController;
 use Illuminate\Support\Facades\Route;
@@ -25,3 +26,7 @@ Route::prefix('infobras')->name('api.infobras.')->group(function () {
     // Diagnóstico de salud y latencia del servicio de Contraloría: /api/infobras/estado
     Route::get('/estado', [InfobrasApiController::class, 'estadoServicio'])->name('estado');
 });
+
+Route::get('/declaraciones', [DeclaracionJuradaController::class, 'index'])
+    ->name('api.declaraciones')
+    ->middleware('throttle:60,1');

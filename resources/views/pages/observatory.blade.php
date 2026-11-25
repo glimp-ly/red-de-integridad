@@ -17,6 +17,7 @@
                 Información y estadísticas para el seguimiento a la agenda de buen gobierno, integridad,
                 transparencia y lucha contra la corrupción
             </p>
+            <a href="{{ route('declaraciones') }}" class="btn btn-secondary observatorio-declaraciones">Declaraciones de intereses y mapa de obras</a>
         </div>
 
         <!-- Filtros -->

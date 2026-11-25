@@ -22,6 +22,7 @@ Route::get('/que-hacemos', [PageController::class, 'services'])->name('services'
 Route::get('/publicaciones', [PageController::class, 'publications'])->name('publications');
 Route::get('/observatorio', [PageController::class, 'observatory'])->name('observatory');
 Route::get('/veeduria', [PageController::class, 'veeduria'])->name('veeduria');
+Route::view('/declaraciones', 'pages.declaraciones')->name('declaraciones');
 Route::get('/contacto', [PageController::class, 'contact'])->name('contact');
 Route::post('/contacto', [PageController::class, 'processContact'])->name('contact.process');
 Route::get('/actividades', [PageController::class, 'actividades'])->name('actividades');

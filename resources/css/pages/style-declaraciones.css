@@ -1,0 +1,138 @@
+.dji-page {
+    --dji-ink: #14264b;
+    --dji-muted: #4d6481;
+    --dji-blue: #2051d5;
+    --dji-line: #dde6f3;
+    --dji-tint: #eef4ff;
+    max-width: 1320px;
+    margin-inline: auto;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    color: var(--dji-ink);
+    font-family: inherit;
+}
+
+.dji-page [hidden] { display: none !important; }
+.dji-page :focus-visible { outline: 3px solid #4476eb; outline-offset: 3px; }
+.dji-page h1, .dji-page h2, .dji-page h3 { font-family: inherit; }
+
+.dji-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 31%);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(115deg, #112e85, #1649c5 62%, #2b68e9);
+    color: #fff;
+    padding: clamp(1.6rem, 4.5vw, 3.4rem);
+    border-radius: 1.4rem;
+    box-shadow: 0 12px 28px #2049ae29;
+    margin-bottom: clamp(1.2rem, 3vw, 2rem);
+}
+
+.dji-hero > div:first-child { position: relative; z-index: 1; }
+.dji-hero h1 { font-size: clamp(2.3rem, 5.5vw, 4.25rem); font-weight: 800; line-height: .99; letter-spacing: -.055em; }
+.dji-hero p { margin-top: .85rem; max-width: 40rem; color: #e0ebff; line-height: 1.6; }
+.dji-hero .dji-eyebrow { margin: 0 0 .8rem; text-transform: uppercase; letter-spacing: .115em; font-weight: 750; font-size: .78rem; }
+.dji-hero-art { position: relative; display: grid; align-items: center; justify-items: center; }
+.dji-hero-art::before {
+    content: '';
+    position: absolute;
+    width: 32rem;
+    height: 26rem;
+    transform: rotate(-21deg);
+    border-radius: 45%;
+    background: repeating-radial-gradient(ellipse at center, transparent 0 13px, #b1d0ff50 14px, transparent 15px 22px);
+}
+.dji-hero-art span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(5.8rem, 12vw, 10rem);
+    aspect-ratio: 1;
+    border: 1px solid #b7d0ff;
+    border-radius: 26%;
+    background: linear-gradient(140deg, #93baff, #3871ed);
+    box-shadow: 0 14px 32px #102e8b80, inset 0 1px 4px #c2d8ff;
+    transform: rotate(-10deg);
+    font-size: clamp(2.2rem, 5.6vw, 4.25rem);
+}
+
+.dji-grid { display: grid; grid-template-columns: minmax(0, 1.125fr) minmax(0, 1fr); align-items: start; gap: clamp(1rem, 2.2vw, 1.7rem); }
+.dji-panel { min-width: 0; border: 1px solid var(--dji-line); border-radius: 1rem; background: #fff; box-shadow: 0 5px 22px #213a6b0d; }
+.dji-panel-heading { display: flex; gap: .8rem; align-items: center; padding: 1.2rem 1.15rem 1rem; }
+.dji-panel-heading h2 { font-size: 1.2rem; font-weight: 800; letter-spacing: -.03em; }
+.dji-panel-heading p { font-size: .9rem; color: var(--dji-muted); margin-top: .3rem; line-height: 1.4; }
+.dji-icon { display: grid; place-items: center; flex: 0 0 2.65rem; height: 2.65rem; background: var(--dji-tint); color: var(--dji-blue); border-radius: .75rem; }
+.dji-form { display: grid; gap: .75rem; padding: 0 1.15rem 1rem; }
+.dji-search-row, .dji-filter-row { display: grid; gap: .6rem; align-items: end; }
+.dji-search-row { grid-template-columns: minmax(0, 1fr) auto; }
+.dji-filter-row { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dji-field { display: grid; gap: .35rem; font-size: .82rem; font-weight: 700; min-width: 0; }
+.dji-field input, .dji-field select {
+    padding: .55rem .65rem;
+    height: 2.7rem;
+    width: 100%;
+    min-width: 0;
+    color: var(--dji-ink);
+    background: #f9fbff;
+    border: 1px solid var(--dji-line);
+    border-radius: .55rem;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.2;
+}
+.dji-field select { font-size: .875rem; text-overflow: ellipsis; }
+.dji-button { display: inline-flex; align-items: center; justify-content: center; text-align: center; font-family: inherit; font-size: .875rem; font-weight: 700; border: 1px solid transparent; background: var(--dji-blue); color: #fff; text-decoration: none; border-radius: .55rem; padding: .5rem .8rem; min-height: 2.7rem; cursor: pointer; }
+.dji-button:hover { background: #143eac; }
+.dji-button-secondary { background: #f4f8ff; border-color: #d4e1f9; color: #1d49b7; min-height: 2.2rem; }
+.dji-button-secondary:hover { background: #e7efff; }
+.dji-button:disabled { opacity: .45; cursor: default; }
+.dji-results-label { border-block: 1px solid var(--dji-line); background: #f6f9ff; font-size: .875rem; font-weight: 750; padding: .7rem 1.15rem; }
+.dji-results, .dji-projects { list-style: none; padding: 0; margin: 0; }
+.dji-results { padding-inline: 1.15rem; }
+.dji-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding-block: .8rem; gap: .65rem; }
+.dji-row + .dji-row { border-top: 1px solid var(--dji-line); }
+.dji-row h3 { font-size: .96rem; overflow-wrap: anywhere; }
+.dji-row p, .dji-project-detail p { color: var(--dji-muted); line-height: 1.4; font-size: .85rem; margin-top: .25rem; overflow-wrap: anywhere; }
+.dji-row .dji-date { font-size: .8rem; }
+.dji-avatar { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: 50%; background: var(--dji-tint); color: var(--dji-blue); font-size: .8rem; font-weight: 800; }
+.dji-empty { color: var(--dji-muted); padding: 1rem 0; }
+.dji-pagination { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-inline: 1.15rem; padding-block: .65rem; border-top: 1px solid var(--dji-line); color: var(--dji-muted); font-size: .875rem; }
+.dji-source { color: var(--dji-muted); font-size: .8rem; line-height: 1.5; margin: .85rem 1.15rem 1rem; }
+.dji-source a { color: #234fab; text-underline-offset: .16em; }
+
+.dji-map-status { font-size: .85rem; font-weight: 650; color: var(--dji-muted); }
+.dji-projects { display: grid; gap: .38rem; }
+.dji-project-button { display: grid; gap: .2rem; width: 100%; background: #f7faff; border: 1px solid var(--dji-line); border-radius: .55rem; padding: .5rem .65rem; cursor: pointer; color: var(--dji-ink); text-align: left; font-family: inherit; font-size: .875rem; font-weight: 750; }
+.dji-project-button:hover { border-color: #a8c4fc; background: var(--dji-tint); }
+.dji-project-button span { color: var(--dji-muted); font-size: .78rem; font-weight: 500; }
+.dji-map { height: 22rem; margin-inline: 1.15rem; border: 1px solid #d0dfee; border-radius: .75rem; background: #dcecf5; z-index: 0; }
+.dji-map-pin span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2px solid white; color: #fff; background: var(--dji-blue); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: -2px 3px 7px #152c704a; }
+.dji-map-pin span::after { content: ''; background: #fff; border-radius: 50%; width: .45rem; height: .45rem; }
+.dji-project-detail { padding: .8rem; margin: .75rem 1.15rem 0; border: 1px solid var(--dji-line); border-radius: .65rem; background: var(--dji-tint); }
+.dji-project-detail h3 { font-size: .95rem; }
+.dji-project-links { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
+
+.dji-dialog { position: fixed; inset: 0; margin: auto; width: min(32rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); border: 1px solid var(--dji-line); border-radius: 1rem; padding: 1.5rem; color: var(--dji-ink); box-shadow: 0 18px 50px #152c7050; }
+.dji-dialog::backdrop { background: #10244688; }
+.dji-dialog h2 { margin: .35rem 0 .75rem; font-size: 1.6rem; overflow-wrap: anywhere; }
+.dji-dialog-close { position: absolute; right: 1rem; top: 1rem; background: #f7faff; color: var(--dji-ink); border: 1px solid var(--dji-line); border-radius: .45rem; font-size: 1.3rem; width: 2rem; height: 2rem; cursor: pointer; }
+.dji-detail-kicker { font-size: .85rem; font-weight: 750; color: var(--dji-blue); margin-right: 2.5rem; }
+.dji-dialog dl { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); gap: .65rem; margin-bottom: 1rem; padding: .9rem; border-radius: .65rem; background: var(--dji-tint); font-size: .9rem; }
+.dji-dialog dt { color: var(--dji-muted); }
+.dji-dialog dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+
+@media (max-width: 48rem) {
+    .dji-grid { grid-template-columns: minmax(0, 1fr); }
+    .dji-hero { grid-template-columns: minmax(0, 1fr); }
+    .dji-hero-art { position: absolute; inset: 0 -45% 0 45%; opacity: .4; }
+    .dji-hero-art span { display: none; }
+}
+
+@media (max-width: 27rem) {
+    .dji-filter-row { grid-template-columns: minmax(0, 1fr); }
+    .dji-panel-heading, .dji-form, .dji-results, .dji-results-label { padding-inline: .8rem; }
+    .dji-row { gap: .45rem; }
+    .dji-avatar { width: 1.9rem; height: 1.9rem; }
+    .dji-map { height: 19rem; }
+}

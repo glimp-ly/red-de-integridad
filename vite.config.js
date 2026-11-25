@@ -21,6 +21,7 @@ export default defineConfig({
                 'resources/js/pages/about.js',
                 'resources/js/pages/carruseles.js',
                 'resources/js/pages/contact.js',
+                'resources/js/pages/declaraciones.js',
                 'resources/js/pages/home.js',
                 'resources/js/pages/main.js',
                 'resources/js/pages/observatory.js',
@@ -34,6 +35,7 @@ export default defineConfig({
                 //CSS PAGINAS
                 'resources/css/pages/style-about.css',
                 'resources/css/pages/style-contact.css',
+                'resources/css/pages/style-declaraciones.css',
                 'resources/css/pages/style-home.css',
                 'resources/css/pages/style-observatory.css',
                 'resources/css/pages/style-veeduria.css',
