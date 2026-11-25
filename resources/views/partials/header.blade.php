@@ -22,7 +22,6 @@
             <!-- ENLACES DEL MENÚ -->
             <div class="header-menu" id="navbarMenu">
                 <a href="{{ route('home') }}" class="header-link {{ request()->routeIs('home') ? 'active' : '' }}">Inicio</a>
-                <a href="{{ route('home') }}#buscador-infobras" class="header-link">Buscador INFOBRAS</a>
                 <a href="{{ route('about') }}" class="header-link {{ request()->routeIs('about') ? 'active' : '' }}">¿Quiénes somos?</a>
                 <a href="{{ route('services') }}" class="header-link {{ request()->routeIs('services') ? 'active' : '' }}">¿Qué hacemos?</a>
                 <a href="{{ route('publications') }}" class="header-link {{ request()->routeIs('publications') ? 'active' : '' }}">Publicaciones</a>
