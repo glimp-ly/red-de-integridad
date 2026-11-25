@@ -71,3 +71,35 @@ test('conserva los datos anteriores si cambia la estructura del CSV', function (
 
     expect(DB::table('declaraciones_juradas')->pluck('codigo_ddjj')->all())->toBe(['200']);
 });
+
+test('busca por varias palabras en los datos públicos de la entidad seleccionada', function () {
+    $registro = [
+        'apellido_paterno' => 'PEREZ', 'apellido_materno' => 'DIAZ', 'nombres' => 'ANA',
+        'cargo' => 'GERENTE', 'fecha_presentacion' => '2026-01-02', 'fuente_actualizada_al' => '2026-10-28',
+    ];
+    DB::table('declaraciones_juradas')->insert([
+        ['codigo_ddjj' => '111', 'entidad' => 'GOBIERNO REGIONAL LAMBAYEQUE'] + $registro,
+        ['codigo_ddjj' => '112', 'entidad' => 'MUNICIPALIDAD PROVINCIAL DE CHICLAYO'] + $registro,
+    ]);
+
+    $this->getJson('/api/declaraciones?q=Gerente%20Ana%20Diaz&anio=2026')
+        ->assertOk()
+        ->assertJsonPath('paginacion.total', 1)
+        ->assertJsonPath('datos.0.codigo_ddjj', '111');
+
+    $this->getJson('/api/declaraciones?q=112')
+        ->assertOk()
+        ->assertJsonPath('paginacion.total', 0);
+
+    $this->getJson('/api/declaraciones?q=%25')
+        ->assertOk()
+        ->assertJsonPath('paginacion.total', 0);
+});
+
+test('publica la consulta de declaraciones con el mapa y la ruta de la API', function () {
+    $this->withoutVite()->get('/declaraciones')
+        ->assertOk()
+        ->assertSee('Buscar declaraciones')
+        ->assertSee('Mapa de obras')
+        ->assertSee('data-dji-api="/api/declaraciones"', false);
+});

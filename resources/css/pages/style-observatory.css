@@ -596,3 +596,6 @@ body {
     font-size: 0.9rem;
   }
 }
+.observatorio-header .observatorio-declaraciones {
+    margin-top: 1.25rem;
+}

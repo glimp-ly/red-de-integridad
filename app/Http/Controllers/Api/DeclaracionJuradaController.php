@@ -16,6 +16,7 @@ class DeclaracionJuradaController extends Controller
             'entidad' => ['sometimes', 'string', Rule::in(config('declaraciones.entidades'))],
             'anio' => ['sometimes', 'integer', 'between:2018,2100'],
             'pagina' => ['sometimes', 'integer', 'min:1'],
+            'q' => ['sometimes', 'string', 'max:120'],
         ]);
 
         $entidad = $validated['entidad'] ?? config('declaraciones.entidades')[0];
@@ -26,6 +27,16 @@ class DeclaracionJuradaController extends Controller
         if ($anio !== null) {
             $query->where('fecha_presentacion', '>=', sprintf('%04d-01-01', $anio))
                 ->where('fecha_presentacion', '<', sprintf('%04d-01-01', $anio + 1));
+        }
+
+        $terminos = preg_split('/\s+/u', $validated['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($terminos as $termino) {
+            $patron = '%'.strtr($termino, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(function ($busqueda) use ($patron) {
+                foreach (['nombres', 'apellido_paterno', 'apellido_materno', 'cargo', 'codigo_ddjj'] as $columna) {
+                    $busqueda->orWhereRaw("{$columna} LIKE ? ESCAPE '!'", [$patron]);
+                }
+            });
         }
 
         $resultados = $query->orderByDesc('fecha_presentacion')
