@@ -196,16 +196,27 @@ class ProyectoConsulta
         $this->intentar($fuentes['control'], function () use ($respuestas) {
             $url = 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx';
             $rows = $this->client->json($respuestas['control']['value'] ?? null);
+            $validRows = $this->lista($rows, ['NumeroInforme', 'Descripcion', 'FechaPublicacion']);
+            $normalizePdf = static fn ($raw) => is_string($raw) && $raw !== ''
+                ? preg_replace('/^http:\/\//i', 'https://', $raw)
+                : null;
 
             return [
-                'estado' => $rows === [] ? 'sin_resultados' : 'por_verificar',
+                'estado' => $validRows === [] ? 'sin_resultados' : 'por_verificar',
                 'consulta_url' => $url,
-                'mensaje' => 'Búsqueda textual por CUI, hasta 20 informes. Debe comprobarse la relación leyendo el informe.',
+                'mensaje' => $validRows === []
+                    ? 'No se encontraron informes de control en el buscador de Contraloría para este CUI.'
+                    : 'Se encontraron '.count($validRows).' informe(s) coincidente(s) por búsqueda textual de CUI en Contraloría. Verifica su relación leyendo el PDF oficial.',
                 'datos' => array_map(static fn ($r) => [
+                    'codigo_informe' => $r['CodigoInforme'] ?? null,
                     'numero_informe' => $r['NumeroInforme'] ?? null,
+                    'modalidad' => $r['ModalidadServicio'] ?? null,
+                    'entidad' => $r['Entidad'] ?? null,
                     'titulo' => $r['Descripcion'] ?? null,
                     'fecha_publicacion' => $r['FechaPublicacion'] ?? null,
-                ], $this->lista($rows, ['NumeroInforme', 'Descripcion', 'FechaPublicacion'])),
+                    'pdf_informe' => $normalizePdf($r['RutaCloudInforme'] ?? null),
+                    'pdf_resumen' => $normalizePdf($r['RutaCloudResumen'] ?? null),
+                ], $validRows),
             ];
         });
 

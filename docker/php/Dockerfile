@@ -21,7 +21,7 @@ RUN apk add --no-cache \
         gd \
         intl \
         mbstring \
-         opcache \
+        opcache \
         pcntl \
         pdo_mysql \
         xml \
@@ -39,4 +39,4 @@ WORKDIR /var/www/html
 
 EXPOSE 8000
 
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]

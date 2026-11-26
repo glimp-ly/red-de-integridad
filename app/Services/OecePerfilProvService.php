@@ -25,6 +25,24 @@ class OecePerfilProvService
         'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     ];
 
+    protected function http(int $timeout = 25, int $retries = 1)
+    {
+        $client = Http::withHeaders($this->headers)
+            ->connectTimeout(12)
+            ->timeout($timeout);
+
+        $caBundle = config('proyectos.ca_bundle');
+        if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
+            $client = $client->withOptions(['verify' => $caBundle]);
+        }
+
+        if ($retries > 0) {
+            $client = $client->retry($retries, 400);
+        }
+
+        return $client;
+    }
+
     /**
      * Consulta y devuelve los datos estructurados del proveedor para un CUI/RUC.
      *
@@ -43,35 +61,43 @@ class OecePerfilProvService
             ];
         }
 
-        try {
-            // 1) Ficha básica del proveedor
-            $fichaResponse = Http::withHeaders($this->headers)
-                ->timeout(20)
-                ->retry(2, 500)
-                ->get("{$this->baseUrlBus}/ficha/{$cui}");
+        $fichaJson = null;
+        $proveedor = null;
+        $tieneDatos = false;
+        $huboErrorRemoto = false;
 
-            if (!$fichaResponse->successful()) {
-                Log::error('OECE ficha HTTP error', [
-                    'cui' => $cui,
-                    'status' => $fichaResponse->status(),
-                    'body' => substr($fichaResponse->body(), 0, 500),
-                ]);
-                return [
-                    'success' => false,
-                    'message' => "El servicio de OECE respondió con error HTTP {$fichaResponse->status()}.",
-                ];
+        // Un CUI numérico de 7 dígitos no es un RUC/código de proveedor OECE: pasar directo a /tarjetas
+        $esCuiProyecto = (bool) preg_match('/^\d{7}$/', $cui);
+
+        try {
+            // 1) Ficha básica del proveedor (cuando el identificador puede ser RUC o codProv)
+            if (!$esCuiProyecto) {
+                try {
+                    $fichaResponse = $this->http(20, 1)
+                        ->get("{$this->baseUrlBus}/ficha/{$cui}");
+
+                    if ($fichaResponse->successful()) {
+                        $fichaJson = $fichaResponse->json();
+                        $proveedor = $fichaJson['proveedorT01'] ?? null;
+                        $tieneDatos = is_array($proveedor) && (!empty($proveedor['nomRzsProv']) || !empty($proveedor['numRuc']) || !empty($proveedor['codProv']));
+                    } else {
+                        $huboErrorRemoto = $fichaResponse->serverError();
+                        Log::warning('OECE ficha HTTP error', [
+                            'cui' => $cui,
+                            'status' => $fichaResponse->status(),
+                            'body' => substr($fichaResponse->body(), 0, 500),
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    $huboErrorRemoto = true;
+                    Log::warning('OECE ficha exception (se intentará /tarjetas): ' . $e->getMessage(), ['cui' => $cui]);
+                }
             }
 
-            $fichaJson = $fichaResponse->json();
-            $proveedor = $fichaJson['proveedorT01'] ?? null;
-
-            $tieneDatos = is_array($proveedor) && (!empty($proveedor['nomRzsProv']) || !empty($proveedor['numRuc']) || !empty($proveedor['codProv']));
-
             if (!$tieneDatos) {
-                // Intentar búsqueda por texto (permite ingresar CUI de obra/contratación o nombre)
+                // Intentar búsqueda por texto (permite CUI de obra o respaldo cuando /ficha expira)
                 try {
-                    $searchResponse = Http::withHeaders($this->headers)
-                        ->timeout(20)
+                    $searchResponse = $this->http(25, 1)
                         ->get("{$this->baseUrlBus}/tarjetas", [
                             'searchText' => $cui,
                             'pageSize' => 20,
@@ -81,6 +107,7 @@ class OecePerfilProvService
                         ]);
 
                     if ($searchResponse->successful()) {
+                        $huboErrorRemoto = false;
                         $searchJson = $searchResponse->json();
                         $tarjetas = $searchJson['tarjetasProvT01'] ?? [];
                         if (is_array($tarjetas) && count($tarjetas) > 0) {
@@ -98,33 +125,37 @@ class OecePerfilProvService
                                 ];
                             }, $tarjetas);
 
-                            // Si solo hay un resultado, consultar ficha completa para mostrar todos los datos
+                            // Si solo hay un resultado, intentar ficha completa; si expira, devolver al menos la tarjeta
                             if (count($tarjetas) === 1) {
                                 $codigo = $tarjetas[0]['codProv'] ?? $tarjetas[0]['numRuc'] ?? null;
                                 if ($codigo) {
-                                    $ficha2 = Http::withHeaders($this->headers)->timeout(20)->get("{$this->baseUrlBus}/ficha/{$codigo}");
-                                    if ($ficha2->successful()) {
-                                        $fj = $ficha2->json();
-                                        $prov2 = $fj['proveedorT01'] ?? null;
-                                        if (is_array($prov2) && (!empty($prov2['nomRzsProv']) || !empty($prov2['numRuc']))) {
-                                            $resumen2 = null;
-                                            try {
-                                                $rr = Http::withHeaders($this->headers)->timeout(20)->get("{$this->baseUrlCns}/ficha/{$codigo}/resumen");
-                                                if ($rr->successful()) $resumen2 = $rr->json();
-                                            } catch (\Throwable $e) {}
-                                            $grupos2 = null;
-                                            try {
-                                                $gg = Http::withHeaders($this->headers)->timeout(15)->get("{$this->baseUrlCns}/smv/{$codigo}/grupos");
-                                                if ($gg->successful()) $grupos2 = $gg->json();
-                                            } catch (\Throwable $e) {}
-                                            $data2 = $this->buildData($codigo, $prov2, $fj, $resumen2, $grupos2);
-                                            $data2['tipo_resultado'] = 'ficha';
-                                            return [
-                                                'success' => true,
-                                                'message' => 'Consulta realizada correctamente.',
-                                                'data' => $data2,
-                                            ];
+                                    try {
+                                        $ficha2 = $this->http(18, 0)->get("{$this->baseUrlBus}/ficha/{$codigo}");
+                                        if ($ficha2->successful()) {
+                                            $fj = $ficha2->json();
+                                            $prov2 = $fj['proveedorT01'] ?? null;
+                                            if (is_array($prov2) && (!empty($prov2['nomRzsProv']) || !empty($prov2['numRuc']))) {
+                                                $resumen2 = null;
+                                                try {
+                                                    $rr = $this->http(18, 0)->get("{$this->baseUrlCns}/ficha/{$codigo}/resumen");
+                                                    if ($rr->successful()) $resumen2 = $rr->json();
+                                                } catch (\Throwable $e) {}
+                                                $grupos2 = null;
+                                                try {
+                                                    $gg = $this->http(15, 0)->get("{$this->baseUrlCns}/smv/{$codigo}/grupos");
+                                                    if ($gg->successful()) $grupos2 = $gg->json();
+                                                } catch (\Throwable $e) {}
+                                                $data2 = $this->buildData((string) $codigo, $prov2, $fj, $resumen2, $grupos2);
+                                                $data2['tipo_resultado'] = 'ficha';
+                                                return [
+                                                    'success' => true,
+                                                    'message' => 'Consulta realizada correctamente.',
+                                                    'data' => $data2,
+                                                ];
+                                            }
                                         }
+                                    } catch (\Throwable $e) {
+                                        Log::warning('OECE ficha secundaria exception: ' . $e->getMessage(), ['codigo' => $codigo]);
                                     }
                                 }
                             }
@@ -139,24 +170,32 @@ class OecePerfilProvService
                                 ],
                             ];
                         }
+                    } elseif ($searchResponse->serverError()) {
+                        $huboErrorRemoto = true;
                     }
                 } catch (\Throwable $e) {
+                    $huboErrorRemoto = true;
                     Log::warning('OECE search exception: ' . $e->getMessage(), ['cui' => $cui]);
+                }
+
+                if ($huboErrorRemoto) {
+                    return [
+                        'success' => false,
+                        'message' => 'El servidor oficial de OECE (eap.oece.gob.pe) no respondió a tiempo. Puedes verificar el proveedor directamente en apps.oece.gob.pe.',
+                    ];
                 }
 
                 Log::info('OECE proveedor no encontrado', ['cui' => $cui]);
                 return [
                     'success' => false,
-                    'message' => "No se encontró un proveedor para el identificador '{$cui}'.",
+                    'message' => "No se encontró un proveedor en OECE para el identificador '{$cui}'.",
                 ];
             }
 
             // 2) Resumen (SUNAT, conformación, antecedentes)
             $resumen = null;
             try {
-                $resumenResponse = Http::withHeaders($this->headers)
-                    ->timeout(20)
-                    ->retry(2, 500)
+                $resumenResponse = $this->http(20, 1)
                     ->get("{$this->baseUrlCns}/ficha/{$cui}/resumen");
 
                 if ($resumenResponse->successful()) {
@@ -174,8 +213,7 @@ class OecePerfilProvService
             // 3) Grupos económicos SMV (opcional)
             $grupos = null;
             try {
-                $gruposResponse = Http::withHeaders($this->headers)
-                    ->timeout(15)
+                $gruposResponse = $this->http(15, 0)
                     ->get("{$this->baseUrlCns}/smv/{$cui}/grupos");
 
                 if ($gruposResponse->successful()) {
@@ -186,7 +224,7 @@ class OecePerfilProvService
             }
 
             // 4) Construir estructura limpia
-            $data = $this->buildData($cui, $proveedor, $fichaJson, $resumen, $grupos);
+            $data = $this->buildData($cui, $proveedor, is_array($fichaJson) ? $fichaJson : [], $resumen, $grupos);
             $data['tipo_resultado'] = 'ficha';
 
             return [
@@ -198,7 +236,7 @@ class OecePerfilProvService
             Log::error('OECE scraping exception: ' . $e->getMessage(), ['cui' => $cui]);
             return [
                 'success' => false,
-                'message' => 'No se pudo consultar OECE en este momento. Intente nuevamente más tarde.',
+                'message' => 'El servidor oficial de OECE no respondió en este momento. Intenta nuevamente o consulta en apps.oece.gob.pe.',
             ];
         }
     }

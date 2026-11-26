@@ -2,7 +2,7 @@
 
 @section('title', 'Red de Integridad - Veeduría')
 
-@section('meta_description', 'Veeduría ciudadana de la Red de Integridad Lambayeque: consulta integral por CUI en todas las APIs integradas (MEF Consulta Amigable, SSI, INFOBRAS, OECE y Declaraciones Juradas de Intereses).')
+@section('meta_description', 'Veeduría ciudadana de la Red de Integridad Lambayeque: consulta obras e inversiones públicas por CUI en portales oficiales del MEF, INFOBRAS, OECE, SEACE y Contraloría.')
 
 @push('styles')
     @vite('resources/css/pages/style-veeduria.css')
@@ -10,14 +10,14 @@
 
 @section('content')
     <div class="veeduria-container">
-        <!-- Header -->
-        <div class="veeduria-header">
+        <!-- Encabezado -->
+        <header class="veeduria-header">
             <h1><i class="fas fa-magnifying-glass-chart" aria-hidden="true"></i> VEEDURÍA</h1>
             <p class="subtitle">
-                Ingresa un Código Único de Inversión (CUI) de 7 dígitos para consultar en simultáneo todas las
-                APIs integradas del proyecto y visualizar cada fuente en franjas independientes.
+                Consulta un Código Único de Inversión (CUI) de 7 dígitos para revisar el avance presupuestal,
+                fichas de obra, contratistas y declaraciones públicas desde los portales oficiales del Estado.
             </p>
-        </div>
+        </header>
 
         <!-- Buscador por CUI -->
         <section class="veeduria-search-section" aria-label="Consulta de inversiones por CUI">
@@ -40,7 +40,7 @@
                             inputmode="numeric"
                             pattern="[1-9][0-9]{6}"
                             maxlength="7"
-                            placeholder="Ej. 2069706 o 2314930"
+                            placeholder="Ej. 2069706 o 2234270"
                             autocomplete="off"
                             required
                         >
@@ -84,32 +84,84 @@
             </form>
         </section>
 
+        <!-- Portales oficiales consultados -->
+        @php
+            $portales = [
+                [
+                    'nombre' => 'MEF · Consulta Amigable',
+                    'detalle' => 'Ejecución presupuestal SIAF',
+                    'icono' => 'fa-coins',
+                    'accent' => '#7a9a4a',
+                    'url' => config('proyectos.fuentes.presupuesto.url', 'https://apps5.mineco.gob.pe/transparencia/Navegador/default.aspx'),
+                ],
+                [
+                    'nombre' => 'MEF · Invierte.pe (SSI)',
+                    'detalle' => 'Seguimiento de inversiones',
+                    'icono' => 'fa-landmark',
+                    'accent' => '#7a9a4a',
+                    'url' => config('proyectos.fuentes.mef.url', 'https://ofi5.mef.gob.pe/ssi/'),
+                ],
+                [
+                    'nombre' => 'Contraloría · INFOBRAS',
+                    'detalle' => 'Ejecución física de obras',
+                    'icono' => 'fa-hard-hat',
+                    'accent' => '#c04a1c',
+                    'url' => config('proyectos.fuentes.infobras.url', 'https://infobras.contraloria.gob.pe/infobrasweb'),
+                ],
+                [
+                    'nombre' => 'OECE · Perfil del Proveedor',
+                    'detalle' => 'Habilitación y antecedentes',
+                    'icono' => 'fa-building',
+                    'accent' => '#bc9865',
+                    'url' => config('proyectos.fuentes.proveedores.url', 'https://apps.oece.gob.pe/perfilprov-ui/'),
+                ],
+                [
+                    'nombre' => 'SEACE · Contrataciones',
+                    'detalle' => 'Contratos y adjudicaciones',
+                    'icono' => 'fa-file-contract',
+                    'accent' => '#7a9a4a',
+                    'url' => config('proyectos.fuentes.seace.url', 'https://prod2.seace.gob.pe/seacebus-uiwd-pub/buscadorPublico/buscadorPublico.xhtml'),
+                ],
+                [
+                    'nombre' => 'Contraloría · Declaraciones Juradas',
+                    'detalle' => 'Intereses de funcionarios (DJI)',
+                    'icono' => 'fa-user-check',
+                    'accent' => '#2f6fe0',
+                    'url' => config('proyectos.fuentes.dji.url', 'https://appdji.contraloria.gob.pe/djic/'),
+                ],
+            ];
+        @endphp
+
+        <section id="veeduriaPortales" class="veeduria-portals-section" aria-label="Fuentes oficiales consultadas">
+            <div class="veeduria-portals-head">
+                <h2>Fuentes oficiales consultadas</h2>
+                <span>Acceso directo a cada portal público</span>
+            </div>
+            <div class="veeduria-portals-grid">
+                @foreach ($portales as $portal)
+                    <a
+                        class="veeduria-portal-card"
+                        href="{{ $portal['url'] }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <div class="veeduria-portal-main">
+                            <span class="veeduria-portal-icon" style="--portal-accent: {{ $portal['accent'] }};">
+                                <i class="fas {{ $portal['icono'] }}" aria-hidden="true"></i>
+                            </span>
+                            <div class="veeduria-portal-info">
+                                <strong>{{ $portal['nombre'] }}</strong>
+                                <span>{{ $portal['detalle'] }}</span>
+                            </div>
+                        </div>
+                        <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+
         <!-- Estado general de consulta -->
         <div id="veeduriaEstado" class="veeduria-status" aria-live="polite" hidden></div>
-
-        <!-- Guía inicial antes de consultar -->
-        <section id="veeduriaIntro" class="veeduria-guide-grid" aria-label="APIs integradas en Veeduría">
-            <article class="veeduria-guide-card">
-                <div class="veeduria-guide-icon"><i class="fas fa-coins" aria-hidden="true"></i></div>
-                <h3>1. MEF: Consulta Amigable y SSI</h3>
-                <p>Ejecución presupuestal anual (PIA, PIM, devengado, girado), cadenas funcionales, SEACE e informes CGR vía <code>/api/proyectos/{cui}</code>.</p>
-            </article>
-            <article class="veeduria-guide-card">
-                <div class="veeduria-guide-icon" style="--guide-bg: linear-gradient(135deg, #c04a1c 0%, #9b3711 100%);"><i class="fas fa-hard-hat" aria-hidden="true"></i></div>
-                <h3>2. INFOBRAS Contraloría</h3>
-                <p>Fichas de obra pública por CUI: avance físico, contratista, modalidad de ejecución, ubicación y fechas vía <code>/api/infobras/cui/{cui}</code>.</p>
-            </article>
-            <article class="veeduria-guide-card">
-                <div class="veeduria-guide-icon" style="--guide-bg: linear-gradient(135deg, #bc9865 0%, #9a794b 100%);"><i class="fas fa-building" aria-hidden="true"></i></div>
-                <h3>3. OECE: Perfil del Proveedor</h3>
-                <p>Habilitación RNP, aptitud para contratar, datos SUNAT y antecedentes de sanciones vía <code>/oece/proveedor/{id}</code>.</p>
-            </article>
-            <article class="veeduria-guide-card">
-                <div class="veeduria-guide-icon" style="--guide-bg: linear-gradient(135deg, #2f6fe0 0%, #245bc0 100%);"><i class="fas fa-user-check" aria-hidden="true"></i></div>
-                <h3>4. Declaraciones Juradas (DJI)</h3>
-                <p>Cruce automático con la entidad ejecutora de Lambayeque registrada en Contraloría vía <code>/api/declaraciones</code>.</p>
-            </article>
-        </section>
 
         <!-- Resumen general del proyecto -->
         <section id="veeduriaProyecto" class="veeduria-panel" hidden></section>
@@ -121,10 +173,9 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-coins" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">Franja 1 · Presupuesto e Inversión</span>
-                            <h2 id="title-franja-proyectos">API MEF — Consulta Amigable, SSI, SEACE y Contraloría</h2>
+                            <span class="veeduria-franja-kicker">01 · Presupuesto e Inversión</span>
+                            <h2 id="title-franja-proyectos">MEF — Consulta Amigable, SSI y SEACE</h2>
                         </div>
-                        <code class="veeduria-endpoint-pill">GET /api/proyectos/{cui}</code>
                     </div>
                     <span id="status-franja-proyectos" class="veeduria-badge badge-loading">En espera</span>
                 </header>
@@ -136,10 +187,9 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-hard-hat" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">Franja 2 · Ejecución Física</span>
-                            <h2 id="title-franja-infobras">API INFOBRAS — Obras Públicas (Contraloría)</h2>
+                            <span class="veeduria-franja-kicker">02 · Ejecución Física</span>
+                            <h2 id="title-franja-infobras">INFOBRAS — Obras Públicas (Contraloría)</h2>
                         </div>
-                        <code class="veeduria-endpoint-pill">GET /api/infobras/cui/{cui}</code>
                     </div>
                     <span id="status-franja-infobras" class="veeduria-badge badge-loading">En espera</span>
                 </header>
@@ -151,10 +201,9 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-building" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">Franja 3 · Proveedor Contratado</span>
-                            <h2 id="title-franja-oece">API OECE — Perfil del Proveedor, SUNAT y Antecedentes</h2>
+                            <span class="veeduria-franja-kicker">03 · Proveedor Contratado</span>
+                            <h2 id="title-franja-oece">OECE — Perfil del Proveedor y Antecedentes</h2>
                         </div>
-                        <code class="veeduria-endpoint-pill">GET /oece/proveedor/{id}</code>
                     </div>
                     <span id="status-franja-oece" class="veeduria-badge badge-loading">En espera</span>
                 </header>
@@ -166,10 +215,9 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-user-check" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">Franja 4 · Integridad y Declarantes</span>
-                            <h2 id="title-franja-declaraciones">API Contraloría — Declaraciones Juradas de Intereses (DJI)</h2>
+                            <span class="veeduria-franja-kicker">04 · Integridad</span>
+                            <h2 id="title-franja-declaraciones">Contraloría — Declaraciones Juradas de Intereses (DJI)</h2>
                         </div>
-                        <code class="veeduria-endpoint-pill">GET /api/declaraciones</code>
                     </div>
                     <span id="status-franja-declaraciones" class="veeduria-badge badge-loading">En espera</span>
                 </header>
@@ -181,10 +229,9 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-database" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">Franja 5 · Microservicio Datos Abiertos</span>
-                            <h2 id="title-franja-mef-api">MEF Datos Abiertos — Expedientes Técnicos y Situación F12B</h2>
+                            <span class="veeduria-franja-kicker">05 · Datos Abiertos</span>
+                            <h2 id="title-franja-mef-api">MEF Datos Abiertos — Expedientes y Riesgos F12B</h2>
                         </div>
-                        <code class="veeduria-endpoint-pill">GET /api/v1/obra/{cui}</code>
                     </div>
                     <span id="status-franja-mef-api" class="veeduria-badge badge-loading">En espera</span>
                 </header>

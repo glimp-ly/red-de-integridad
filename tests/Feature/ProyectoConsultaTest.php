@@ -286,3 +286,67 @@ test('la interfaz web buscar-obra carga sin depender de archivos Vite', function
     $this->get('/buscar-obra')->assertOk()->assertSee('Código Único de Inversión');
     Http::assertNothingSent();
 });
+
+test('incluye enlace PDF y metadatos completos de Contraloría cuando hay informes coincidentes', function () {
+    Http::fake([
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::response([]),
+        '*traeDevengSSI' => Http::response([]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([[
+            'CodigoInforme' => '2024CSI042700055',
+            'NumeroInforme' => '056-2024-OCI/0427-SOO',
+            'ModalidadServicio' => 'ORIENTACIÓN DE OFICIO',
+            'Entidad' => 'MUNICIPALIDAD DISTRITAL DE MORROPE',
+            'Descripcion' => 'INFORME CON CUI 2069706',
+            'FechaPublicacion' => '2024/12/02',
+            'RutaCloudInforme' => 'http://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2024CSI042700055&TIPOARCHIVO=ADJUNTO',
+            'RutaCloudResumen' => 'http://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2024CSI042700055&TIPOARCHIVO=RE',
+        ]]),
+    ]);
+
+    $this->getJson('/api/proyectos/2069706?year=2025')->assertOk()
+        ->assertJsonPath('fuentes.control.estado', 'por_verificar')
+        ->assertJsonPath('fuentes.control.datos.0.codigo_informe', '2024CSI042700055')
+        ->assertJsonPath('fuentes.control.datos.0.numero_informe', '056-2024-OCI/0427-SOO')
+        ->assertJsonPath('fuentes.control.datos.0.modalidad', 'ORIENTACIÓN DE OFICIO')
+        ->assertJsonPath('fuentes.control.datos.0.entidad', 'MUNICIPALIDAD DISTRITAL DE MORROPE')
+        ->assertJsonPath('fuentes.control.datos.0.pdf_informe', 'https://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2024CSI042700055&TIPOARCHIVO=ADJUNTO')
+        ->assertJsonPath('fuentes.control.datos.0.pdf_resumen', 'https://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2024CSI042700055&TIPOARCHIVO=RE');
+});
+
+test('oece usa tarjetas como respaldo si ficha falla y omite ficha directa para CUI de 7 dígitos', function () {
+    Http::fake([
+        '*perfilprov-bus/1.0/ficha/20481446326' => Http::response('Gateway Timeout', 504),
+        '*perfilprov-bus/1.0/tarjetas*searchText=20481446326*' => Http::response([
+            'tarjetasProvT01' => [[
+                'codProv' => '20481446326',
+                'numRuc' => '20481446326',
+                'nomRzsProv' => 'CONSTRUCTORA EJEMPLO SAC',
+                'esHabilitado' => true,
+                'esAptoContratar' => true,
+            ], [
+                'codProv' => '20481446327',
+                'numRuc' => '20481446327',
+                'nomRzsProv' => 'CONSTRUCTORA DOS SAC',
+                'esHabilitado' => true,
+                'esAptoContratar' => false,
+            ]],
+        ]),
+        '*perfilprov-bus/1.0/tarjetas*searchText=2069706*' => Http::response([
+            'tarjetasProvT01' => [],
+        ]),
+    ]);
+
+    $this->getJson('/oece/proveedor/20481446326')->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.tipo_resultado', 'lista')
+        ->assertJsonPath('data.proveedores.0.razon_social', 'CONSTRUCTORA EJEMPLO SAC');
+
+    $this->getJson('/oece/proveedor/2069706')->assertStatus(404)
+        ->assertJsonPath('success', false);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/ficha/2069706'));
+});

@@ -9,7 +9,7 @@ use RuntimeException;
 
 class PortalClient
 {
-    public function request(bool $acceptJson = true, array $options = []): PendingRequest
+    public function request(bool $acceptJson = true, array $options = [], ?int $timeout = null): PendingRequest
     {
         $request = ($acceptJson
             ? Http::acceptJson()
@@ -17,7 +17,7 @@ class PortalClient
         )
             ->withUserAgent('Mozilla/5.0 (compatible; RedIntegridadLambayeque/1.0)')
             ->connectTimeout(5)
-            ->timeout((int) config('proyectos.timeout', 12));
+            ->timeout($timeout ?? (int) config('proyectos.timeout', 12));
 
         $caBundle = config('proyectos.ca_bundle');
         if (is_string($caBundle) && $caBundle !== '') {

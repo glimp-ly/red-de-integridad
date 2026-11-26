@@ -5,6 +5,7 @@ $defaultCaBundle = storage_path('app/certs/gobierno-ca-bundle.pem');
 return [
     'cache_segundos' => (int) env('PROYECTOS_CACHE_SEGUNDOS', 900),
     'timeout' => (int) env('PROYECTOS_TIMEOUT', 12),
+    'consulta_amigable_timeout' => (int) env('PROYECTOS_CONSULTA_AMIGABLE_TIMEOUT', 35),
     'ca_bundle' => env('GOBIERNO_CA_BUNDLE') ?: (is_file($defaultCaBundle) ? $defaultCaBundle : null),
     'consulta_amigable_url' => 'https://apps5.mineco.gob.pe/transparencia',
     'ssi_url' => 'https://ofi5.mef.gob.pe',

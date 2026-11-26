@@ -23,20 +23,17 @@ class ConsultaAmigableService
             return $navResult;
         }
 
+        if ($navResult['error'] !== null) {
+            throw $navResult['error'];
+        }
+
         try {
             $buscarResult = $this->consultarBuscar1($base, $cui, $year);
             if ($buscarResult['totales'] !== []) {
                 return $buscarResult;
             }
         } catch (Throwable $e) {
-            if ($navResult['error'] !== null) {
-                throw $navResult['error'];
-            }
             report($e);
-        }
-
-        if ($navResult['error'] !== null) {
-            throw $navResult['error'];
         }
 
         return [
@@ -98,10 +95,11 @@ class ConsultaAmigableService
 
         $urls = [];
         $requests = [];
+        $caTimeout = (int) config('proyectos.consulta_amigable_timeout', 35);
         foreach ($dims as $key => $param) {
             $url = "{$base}/Navegador/Navegar_7.aspx?y={$year}&0=&{$projKey}={$cui}&{$param}=";
             $urls[$key] = $url;
-            $requests[$key] = $this->client->request(false)->async()->get($url);
+            $requests[$key] = $this->client->request(false, [], $caTimeout)->async()->get($url);
         }
 
         $responses = Utils::settle($requests)->wait();
