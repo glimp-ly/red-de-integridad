@@ -31,3 +31,8 @@ Thumbs.db
 *.sql
 *.sql.gz
 *.bak
+
+# Cachés locales de herramientas y Python
+graphify-out/
+__pycache__/
+*.py[cod]

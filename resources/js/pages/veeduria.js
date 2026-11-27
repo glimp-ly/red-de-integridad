@@ -1,0 +1,1046 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('veeduriaForm');
+    if (!form) return;
+
+    const cuiInput = document.getElementById('veeduriaCui');
+    const refreshInput = document.getElementById('veeduriaRefresh');
+    const submitBtn = document.getElementById('veeduriaSubmitBtn');
+    const statusBox = document.getElementById('veeduriaEstado');
+    const projectPanel = document.getElementById('veeduriaProyecto');
+    const franjasWrap = document.getElementById('veeduriaFranjas');
+
+    const djiEntidades = (() => {
+        try {
+            return JSON.parse(form.dataset.djiEntidades || '[]');
+        } catch {
+            return [];
+        }
+    })();
+    const mefApiUrl = (form.dataset.mefApiUrl || '').replace(/\/+$/, '');
+    const declaracionesUrl = form.dataset.declaracionesUrl || '/declaraciones';
+    const oeceUrl = form.dataset.oeceUrl || '/oece';
+
+    const states = {
+        ok: 'Disponible',
+        sin_resultados: 'Sin resultados',
+        por_verificar: 'Por verificar',
+        bloqueado: 'Acceso restringido',
+        no_disponible: 'No disponible',
+        requiere_vinculo: 'Requiere vínculo',
+        requiere_verificacion: 'Verificación pendiente',
+    };
+
+    const labels = {
+        nombre_inversion: 'Inversión',
+        estado: 'Estado',
+        costo_actualizado_soles: 'Costo actualizado (S/)',
+        numero_contrato: 'Contrato',
+        contratista: 'Contratista',
+        monto_contrato_soles: 'Monto contrato (S/)',
+        numero_informe: 'Informe',
+        titulo: 'Título',
+        fecha_publicacion: 'Publicación',
+        codigo_cuaderno: 'Cuaderno',
+        descripcion_obra: 'Obra',
+    };
+
+    const fields = {
+        mef: ['nombre_inversion', 'estado', 'costo_actualizado_soles'],
+        seace: ['numero_contrato', 'contratista', 'monto_contrato_soles'],
+        control: ['numero_informe', 'titulo', 'fecha_publicacion'],
+        cuaderno: ['codigo_cuaderno', 'contratista', 'descripcion_obra'],
+    };
+
+    const sourceIcons = {
+        mef: 'fa-landmark',
+        seace: 'fa-file-contract',
+        control: 'fa-shield-alt',
+        cuaderno: 'fa-book',
+    };
+
+    function el(tag, text, cls) {
+        const node = document.createElement(tag);
+        if (text !== undefined && text !== null) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+    }
+
+    function sanitizeUrl(href) {
+        if (typeof href !== 'string') return '#';
+        const trimmed = href.trim();
+        if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+        try {
+            const parsed = new URL(trimmed);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.href;
+            }
+        } catch {
+            return '#';
+        }
+        return '#';
+    }
+
+    function buildOecePortalUrl(identifier) {
+        const clean = String(identifier || '').trim();
+        if (/^\d{11}$/.test(clean) || (/^[A-Za-z0-9\-]{8,30}$/.test(clean) && !/^\d{7}$/.test(clean))) {
+            return `https://apps.oece.gob.pe/perfilprov-ui/ficha/${encodeURIComponent(clean)}`;
+        }
+        return 'https://apps.oece.gob.pe/perfilprov-ui/';
+    }
+
+    function extLink(text, href) {
+        const a = el('a', text, 'veeduria-source-link');
+        a.href = sanitizeUrl(href);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+    }
+
+    function formatValue(val) {
+        if (val === null || val === undefined || val === '') return 'No informado';
+        if (typeof val === 'boolean') return val ? 'Sí' : 'No';
+        if (typeof val === 'number') {
+            return val.toLocaleString('es-PE', { maximumFractionDigits: 2 });
+        }
+        return String(val);
+    }
+
+    function normalizeEntityName(value) {
+        return String(value || '')
+            .toUpperCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function matchDjiEntidad(entityName) {
+        const normalized = normalizeEntityName(entityName);
+        if (!normalized) return null;
+
+        for (const candidate of djiEntidades) {
+            const normCandidate = normalizeEntityName(candidate);
+            if (
+                normalized === normCandidate ||
+                normalized.includes(normCandidate) ||
+                normCandidate.includes(normalized)
+            ) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    function setStatus(message, type = 'info') {
+        statusBox.textContent = message;
+        statusBox.className = 'veeduria-status';
+        if (type === 'error') statusBox.classList.add('is-error');
+        if (type === 'success') statusBox.classList.add('is-success');
+        statusBox.hidden = false;
+    }
+
+    function setFranjaState(id, badgeText, badgeType, loadingMessage = null) {
+        const badge = document.getElementById(`status-franja-${id}`);
+        const body = document.getElementById(`body-franja-${id}`);
+        if (badge) {
+            badge.textContent = badgeText;
+            badge.className = `veeduria-badge badge-${badgeType}`;
+        }
+        if (body && loadingMessage !== null) {
+            body.replaceChildren(el('p', loadingMessage, 'veeduria-note'));
+        }
+        return body;
+    }
+
+    function resetBtn() {
+        submitBtn.disabled = false;
+        submitBtn.replaceChildren();
+        const icon = el('i', null, 'fas fa-search');
+        icon.setAttribute('aria-hidden', 'true');
+        submitBtn.append(icon, ' Consultar CUI');
+    }
+
+    function buildSummaryMetrics(items) {
+        const grid = el('div', null, 'veeduria-summary-metrics');
+        for (const [label, value] of items) {
+            const cell = el('div', null, 'veeduria-metric-cell');
+            const strong = el('strong', formatValue(value));
+            strong.title = formatValue(value);
+            cell.append(el('span', label), strong);
+            grid.append(cell);
+        }
+        return grid;
+    }
+
+    function buildRecordList(pairs) {
+        const dl = el('dl', null, 'veeduria-record');
+        for (const [label, value] of pairs) {
+            dl.append(el('dt', label), el('dd', formatValue(value)));
+        }
+        return dl;
+    }
+
+    function buildTable(headers, rows, numericCols = []) {
+        const wrap = el('div', null, 'veeduria-table-wrap');
+        const table = el('table', null, 'veeduria-table');
+        const thead = el('thead');
+        const hr = el('tr');
+        for (const col of headers) {
+            hr.append(el('th', col, numericCols.includes(col) ? 'num' : undefined));
+        }
+        thead.append(hr);
+        table.append(thead);
+
+        const tbody = el('tbody');
+        for (const row of rows) {
+            const tr = el('tr');
+            row.forEach((cellVal, idx) => {
+                const isNum = numericCols.includes(headers[idx]);
+                tr.append(el('td', cellVal, isNum ? 'num' : undefined));
+            });
+            tbody.append(tr);
+        }
+        table.append(tbody);
+        wrap.append(table);
+        return wrap;
+    }
+
+    function buildExpandableSection(franjaId, detailNodes = [], extraActions = []) {
+        const actionsBar = el('div', null, 'veeduria-franja-actions');
+        let morePanel = null;
+
+        if (detailNodes.length > 0) {
+            const panelId = `more-franja-${franjaId}`;
+            morePanel = el('div', null, 'veeduria-more-panel');
+            morePanel.id = panelId;
+            morePanel.hidden = true;
+            for (const node of detailNodes) {
+                morePanel.append(node);
+            }
+
+            const btn = el('button', 'Ver más', 'veeduria-toggle-btn');
+            btn.type = 'button';
+            btn.setAttribute('aria-expanded', 'false');
+            btn.setAttribute('aria-controls', panelId);
+            btn.addEventListener('click', () => {
+                const expanded = btn.getAttribute('aria-expanded') === 'true';
+                btn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+                btn.textContent = expanded ? 'Ver más' : 'Ver menos';
+                morePanel.hidden = expanded;
+            });
+            actionsBar.append(btn);
+        }
+
+        for (const action of extraActions) {
+            actionsBar.append(action);
+        }
+
+        return { actionsBar, morePanel };
+    }
+
+    async function fetchJsonWithTimeout(url, timeoutMs = 60000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const res = await fetch(url, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            const data = await res.json().catch(() => ({}));
+            return { res, data };
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    function renderFranjaProyectos(data) {
+        const body = setFranjaState(
+            'proyectos',
+            data.resultado === 'sin_datos_confirmados' ? 'Sin datos confirmados' : 'Disponible',
+            data.resultado === 'sin_datos_confirmados' ? 'warn' : 'ok'
+        );
+        body.replaceChildren();
+
+        const pres = data.fuentes?.presupuesto;
+        const mefData = data.fuentes?.mef?.datos?.[0] || null;
+        const seaceCount = Array.isArray(data.fuentes?.seace?.datos) ? data.fuentes.seace.datos.length : 0;
+        const t = pres?.detalle_presupuestal?.totales || null;
+        const anio = pres?.anio_fiscal || data.anio_fiscal;
+
+        if (t) {
+            body.append(
+                buildSummaryMetrics([
+                    [`PIM ${anio} (S/)`, t.pim],
+                    [`Devengado ${anio} (S/)`, t.devengado],
+                    ['Avance (%)', t.avance_pct ?? 0],
+                    mefData?.costo_actualizado_soles !== undefined
+                        ? ['Costo actualizado (S/)', mefData.costo_actualizado_soles]
+                        : ['Devengado acumulado (S/)', pres?.datos?.[0]?.devengado_acumulado_soles],
+                ])
+            );
+
+            const pct = Math.max(0, Math.min(100, Number(t.avance_pct || 0)));
+            const progressWrap = el('div', null, 'veeduria-progress-wrap');
+            const track = el('div', null, 'veeduria-progress-track');
+            const fill = el('div', null, 'veeduria-progress-fill');
+            fill.style.width = `${pct}%`;
+            track.append(fill);
+            progressWrap.append(track);
+            body.append(progressWrap);
+        }
+
+        const controlCount = Array.isArray(data.fuentes?.control?.datos) ? data.fuentes.control.datos.length : 0;
+        const origenPres = pres?.fallback_aplicado ? 'MEF SSI (respaldo)' : 'Consulta Amigable';
+        const resumenLine = [
+            `Fuente: ${origenPres}`,
+            mefData?.estado ? `Estado SSI: ${mefData.estado}` : null,
+            `${seaceCount} contrato(s) en SEACE`,
+            controlCount > 0 ? `${controlCount} informe(s) en Contraloría` : null,
+        ].filter(Boolean).join(' · ');
+        body.append(el('p', resumenLine, 'veeduria-meta'));
+
+        const detailNodes = [];
+
+        if (t) {
+            if (pres.fallback_motivo) {
+                detailNodes.push(el('p', pres.fallback_motivo, 'veeduria-note'));
+            }
+
+            const kpis = el('div', null, 'veeduria-budget-kpis');
+            const extraKpis = [
+                ['PIA (S/)', t.pia],
+                ['Certificación (S/)', t.certificacion],
+                ['Comp. Anual (S/)', t.compromiso_anual],
+            ];
+            if (t.compromiso_mensual !== null && t.compromiso_mensual !== undefined) {
+                extraKpis.push(['Comp. Mensual (S/)', t.compromiso_mensual]);
+            }
+            extraKpis.push(['Girado (S/)', t.girado]);
+            const devAcum = pres?.datos?.[0]?.devengado_acumulado_soles;
+            if (devAcum !== null && devAcum !== undefined) {
+                extraKpis.push(['Devengado acumulado (S/)', devAcum]);
+            }
+            for (const [label, val] of extraKpis) {
+                const box = el('div', null, 'veeduria-kpi');
+                box.append(el('span', label), el('strong', formatValue(val)));
+                kpis.append(box);
+            }
+            detailNodes.push(kpis);
+
+            const cadenas = pres.detalle_presupuestal.cadenas_funcionales;
+            if (cadenas) {
+                for (const [key, title] of [
+                    ['niveles', 'Nivel de Gobierno'],
+                    ['funciones', 'Funciones'],
+                    ['divisiones', 'Divisiones funcionales'],
+                    ['grupos', 'Grupos funcionales'],
+                    ['actividades', 'Actividades / Acciones / Obras'],
+                ]) {
+                    const rows = cadenas[key] || [];
+                    if (!rows.length) continue;
+
+                    const section = el('div', null, 'veeduria-table-section');
+                    section.append(el('p', title, 'veeduria-eyebrow'));
+                    section.append(
+                        buildTable(
+                            ['Código', 'Descripción', 'PIA', 'PIM', 'Devengado', 'Avance %'],
+                            rows.map((r) => [
+                                r.codigo || '-',
+                                r.descripcion || '-',
+                                formatValue(r.pia),
+                                formatValue(r.pim),
+                                formatValue(r.devengado),
+                                formatValue(r.avance_pct),
+                            ]),
+                            ['PIA', 'PIM', 'Devengado', 'Avance %']
+                        )
+                    );
+                    detailNodes.push(section);
+                }
+            }
+        }
+
+        const subGrid = el('div', null, 'veeduria-subcards-grid');
+        for (const id of ['mef', 'seace', 'control', 'cuaderno']) {
+            const f = data.fuentes?.[id];
+            if (!f) continue;
+
+            const card = el('article', null, 'veeduria-source-card');
+            const head = el('div', null, 'veeduria-card-head');
+
+            const titleWrap = el('div', null, 'veeduria-source-title');
+            const iconBox = el('span', null, 'veeduria-source-icon');
+            const icon = el('i', null, `fas ${sourceIcons[id] || 'fa-database'}`);
+            icon.setAttribute('aria-hidden', 'true');
+            iconBox.append(icon);
+            titleWrap.append(iconBox, el('h3', f.nombre));
+            head.append(titleWrap);
+
+            const cls = f.estado === 'ok'
+                ? 'badge-ok'
+                : (['bloqueado', 'no_disponible'].includes(f.estado) ? 'badge-err' : 'badge-warn');
+            head.append(el('span', states[f.estado] || f.estado, `veeduria-badge ${cls}`));
+            card.append(head);
+
+            const rows = Array.isArray(f.datos) ? f.datos : [];
+            const cardFields = fields[id] || [];
+            for (const row of rows) {
+                if (id === 'control') {
+                    const pairs = [
+                        ['Informe', row.numero_informe],
+                        ['Modalidad', row.modalidad],
+                        ['Entidad', row.entidad],
+                        ['Título', row.titulo],
+                        ['Publicación', row.fecha_publicacion],
+                    ].filter(([, val]) => val !== null && val !== undefined && val !== '');
+                    card.append(buildRecordList(pairs));
+
+                    if (row.pdf_informe || row.pdf_resumen) {
+                        const pdfLinks = el('div', null, 'veeduria-pdf-links');
+                        if (row.pdf_informe) {
+                            pdfLinks.append(extLink('Ver informe PDF', row.pdf_informe));
+                        }
+                        if (row.pdf_resumen) {
+                            pdfLinks.append(extLink('Ver resumen ejecutivo', row.pdf_resumen));
+                        }
+                        card.append(pdfLinks);
+                    }
+                } else {
+                    card.append(
+                        buildRecordList(
+                            cardFields.map((key) => [labels[key] || key, row[key]])
+                        )
+                    );
+                }
+            }
+
+            if (f.mensaje) {
+                card.append(el('p', f.mensaje, 'veeduria-note'));
+            } else if (rows.length === 0) {
+                card.append(el('p', 'Sin registros disponibles para este CUI.', 'veeduria-note'));
+            }
+            if (f.url) {
+                const linkLabel = id === 'cuaderno'
+                    ? 'Abrir buscador oficial (reCAPTCHA)'
+                    : 'Ir al portal oficial';
+                card.append(extLink(linkLabel, f.url));
+            }
+            subGrid.append(card);
+        }
+        if (subGrid.childNodes.length) {
+            detailNodes.push(subGrid);
+        }
+
+        const extraLinks = [];
+        const portalCa = pres?.consulta_url && pres.consulta_url.includes('mineco.gob.pe')
+            ? pres.consulta_url
+            : (pres?.url || 'https://apps5.mineco.gob.pe/transparencia/Navegador/default.aspx');
+        extraLinks.push(extLink('Abrir en Consulta Amigable (MEF)', portalCa));
+
+        const { actionsBar, morePanel } = buildExpandableSection('proyectos', detailNodes, extraLinks);
+        body.append(actionsBar);
+        if (morePanel) body.append(morePanel);
+    }
+
+    function renderFranjaInfobras(data, httpStatus) {
+        const portalUrl = 'https://infobras.contraloria.gob.pe/infobrasweb';
+        const status = data?.status || (httpStatus >= 500 ? 'error' : 'sin_resultados');
+
+        if (status === 'success' && Array.isArray(data.data) && data.data.length > 0) {
+            const total = data.total_obras || data.data.length;
+            const body = setFranjaState('infobras', `${total} obra(s)`, 'ok');
+            body.replaceChildren();
+
+            const first = data.data[0];
+            body.append(
+                buildSummaryMetrics([
+                    ['Estado', first.estado],
+                    ['Avance físico', first.avance_fisico],
+                    ['Monto', first.monto],
+                    ['Contratista', first.contratista],
+                ])
+            );
+            body.append(
+                el(
+                    'p',
+                    total > 1
+                        ? `${first.nombre_obra || 'Obra registrada'} (y ${total - 1} obra(s) adicional(es)).`
+                        : (first.nombre_obra || data.message),
+                    'veeduria-meta'
+                )
+            );
+
+            const list = el('div', null, 'veeduria-obra-list');
+            for (const obra of data.data) {
+                const card = el('article', null, 'veeduria-obra-card');
+                const head = el('div', null, 'veeduria-card-head');
+                head.append(el('h3', obra.nombre_obra || `Obra INFOBRAS ${obra.codigo_infobras || ''}`));
+                if (obra.estado) {
+                    head.append(el('span', obra.estado, 'veeduria-badge badge-ok'));
+                }
+                card.append(head);
+
+                const ubicacion = [obra.departamento, obra.provincia, obra.distrito].filter(Boolean).join(' / ');
+                const obraFields = [
+                    ['Código INFOBRAS', obra.codigo_infobras],
+                    ['Entidad', obra.entidad],
+                    ['Contratista', obra.contratista],
+                    ['Modalidad', obra.modalidad],
+                    ['Monto', obra.monto],
+                    ['Avance físico', obra.avance_fisico],
+                    ['Ubicación', ubicacion || obra.ubicacion],
+                    ['Fecha inicio / fin', [obra.fecha_inicio, obra.fecha_fin].filter(Boolean).join(' → ')],
+                ];
+                const detailsGrid = el('div', null, 'veeduria-obra-details-grid');
+                for (const [label, value] of obraFields) {
+                    const cell = el('div', null, 'veeduria-obra-field');
+                    cell.append(el('span', label), el('strong', formatValue(value)));
+                    detailsGrid.append(cell);
+                }
+                card.append(detailsGrid);
+
+                const linkUrl = obra.codigo_infobras
+                    ? `https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Obra?Id=${encodeURIComponent(obra.codigo_infobras)}`
+                    : portalUrl;
+                card.append(extLink('Ver ficha en INFOBRAS', linkUrl));
+                list.append(card);
+            }
+
+            const { actionsBar, morePanel } = buildExpandableSection(
+                'infobras',
+                [list],
+                [extLink('Ir al portal INFOBRAS', portalUrl)]
+            );
+            body.append(actionsBar);
+            if (morePanel) body.append(morePanel);
+            return;
+        }
+
+        const badgeMap = {
+            not_found: ['Sin obras', 'warn'],
+            blocked: ['Acceso restringido', 'err'],
+            timeout: ['Tiempo excedido', 'err'],
+        };
+        const [badgeText, badgeType] = badgeMap[status] || ['No disponible', 'warn'];
+        const body = setFranjaState('infobras', badgeText, badgeType);
+        body.replaceChildren(
+            el('p', data?.message || 'No se encontraron fichas de obra en INFOBRAS para este CUI.', 'veeduria-note')
+        );
+        const { actionsBar } = buildExpandableSection(
+            'infobras',
+            [],
+            [extLink('Consultar manualmente en INFOBRAS', portalUrl)]
+        );
+        body.append(actionsBar);
+    }
+
+    function renderFranjaOece(res, data, searchedId, fallbackProveedores = []) {
+        const localOece = `${oeceUrl}?cui=${encodeURIComponent(searchedId)}`;
+
+        if (!res?.ok || !data?.success || !data?.data) {
+            if (Array.isArray(fallbackProveedores) && fallbackProveedores.length > 0) {
+                const first = fallbackProveedores[0];
+                const resolvedId = first.ruc || searchedId;
+                const portalOece = buildOecePortalUrl(resolvedId);
+                const body = setFranjaState('oece', 'Parcial (respaldo OECE)', 'warn');
+                body.replaceChildren();
+                body.append(
+                    buildSummaryMetrics([
+                        ['Proveedores vinculados', fallbackProveedores.length],
+                        ['RUC', first.ruc],
+                        ['Razón social', first.razon_social],
+                        ['Apto para contratar', first.apto_para_contratar],
+                    ])
+                );
+                body.append(
+                    el(
+                        'p',
+                        data?.message || 'No se pudo cargar la ficha extendida desde OECE; se muestran los datos básicos verificados desde el proyecto.',
+                        'veeduria-note'
+                    )
+                );
+
+                const detailNodes = [
+                    buildTable(
+                        ['RUC', 'Razón social', 'Registro vigente', 'Apto contratar', 'Consorcio'],
+                        fallbackProveedores.map((p) => [
+                            p.ruc || '-',
+                            p.razon_social || '-',
+                            formatValue(p.registro_vigente),
+                            formatValue(p.apto_para_contratar),
+                            formatValue(p.es_consorcio),
+                        ])
+                    ),
+                ];
+
+                const { actionsBar, morePanel } = buildExpandableSection(
+                    'oece',
+                    detailNodes,
+                    [
+                        extLink('Ver ficha en módulo OECE', `${oeceUrl}?cui=${encodeURIComponent(resolvedId)}`),
+                        extLink('Ir al portal oficial OECE', portalOece),
+                    ]
+                );
+                body.append(actionsBar);
+                if (morePanel) body.append(morePanel);
+                return;
+            }
+
+            const portalOece = buildOecePortalUrl(searchedId);
+            const body = setFranjaState('oece', res?.status === 404 ? 'Sin resultados' : 'No disponible', 'warn');
+            body.replaceChildren(
+                el('p', data?.message || `No se encontraron datos en OECE para el identificador ${searchedId}.`, 'veeduria-note')
+            );
+            const { actionsBar } = buildExpandableSection(
+                'oece',
+                [],
+                [
+                    extLink('Consultar en módulo OECE', localOece),
+                    extLink('Ir al portal oficial OECE', portalOece),
+                ]
+            );
+            body.append(actionsBar);
+            return;
+        }
+
+        const d = data.data;
+        const body = setFranjaState('oece', 'Disponible', 'ok');
+        body.replaceChildren();
+
+        const detailNodes = [];
+        let resolvedPortalId = searchedId;
+
+        if (d.tipo_resultado === 'lista' && Array.isArray(d.proveedores)) {
+            const first = d.proveedores[0] || {};
+            resolvedPortalId = first.ruc || first.codigo_proveedor || searchedId;
+            body.append(
+                buildSummaryMetrics([
+                    ['Proveedores encontrados', d.proveedores.length],
+                    ['Principal', first.razon_social],
+                    ['RUC', first.ruc || first.codigo_proveedor],
+                    ['Apto contratar', first.apto_contratar !== undefined ? Boolean(first.apto_contratar) : null],
+                ])
+            );
+            detailNodes.push(
+                buildTable(
+                    ['RUC', 'Razón social', 'Habilitado', 'Apto contratar', 'Entidad contratante', 'Monto'],
+                    d.proveedores.map((p) => [
+                        p.ruc || p.codigo_proveedor || '-',
+                        p.razon_social || '-',
+                        p.habilitado ? 'Sí' : 'No',
+                        p.apto_contratar ? 'Sí' : 'No',
+                        p.entidad_contratante || '-',
+                        p.monto || '-',
+                    ])
+                )
+            );
+        } else {
+            resolvedPortalId = d.proveedor?.ruc || d.proveedor?.codigo || d.cui || searchedId;
+            const sancionesCount = Array.isArray(d.antecedentes?.sanciones) ? d.antecedentes.sanciones.length : 0;
+            body.append(
+                buildSummaryMetrics([
+                    ['Razón social', d.proveedor?.razon_social],
+                    ['RUC / Código', resolvedPortalId],
+                    ['Apto para contratar', d.proveedor ? Boolean(d.proveedor.apto_contratar) : null],
+                    ['Sanciones', sancionesCount],
+                ])
+            );
+
+            const grid = el('div', null, 'veeduria-oece-grid');
+            if (d.proveedor) {
+                const provCard = el('article', null, 'veeduria-source-card');
+                provCard.append(el('h3', 'Ficha del Proveedor (OECE)'));
+                provCard.append(
+                    buildRecordList([
+                        ['Razón social', d.proveedor.razon_social],
+                        ['RUC / Código', resolvedPortalId],
+                        ['Habilitado', Boolean(d.proveedor.habilitado)],
+                        ['Apto para contratar', Boolean(d.proveedor.apto_contratar)],
+                        ['Teléfonos', (d.proveedor.telefonos || []).join(', ')],
+                        ['Correos', (d.proveedor.emails || []).join(', ')],
+                    ])
+                );
+                grid.append(provCard);
+            }
+
+            if (d.sunat && Object.keys(d.sunat).length) {
+                const sunatCard = el('article', null, 'veeduria-source-card');
+                sunatCard.append(el('h3', 'Datos SUNAT'));
+                sunatCard.append(
+                    buildRecordList([
+                        ['Estado', d.sunat.estado],
+                        ['Condición', d.sunat.condicion],
+                        ['Tipo empresa', d.sunat.tipo_empresa],
+                        ['Ubicación', [d.sunat.departamento, d.sunat.provincia, d.sunat.distrito].filter(Boolean).join(' / ')],
+                    ])
+                );
+                grid.append(sunatCard);
+            }
+
+            if (d.antecedentes && Object.keys(d.antecedentes).length) {
+                const antCard = el('article', null, 'veeduria-source-card');
+                antCard.append(el('h3', 'Antecedentes y Sanciones'));
+                antCard.append(
+                    buildRecordList([
+                        ['Sanciones', (d.antecedentes.sanciones || []).length],
+                        ['Medidas cautelares', (d.antecedentes.medidas_cautelares || []).length],
+                        ['Inhab. judiciales', (d.antecedentes.inhabilitaciones_judiciales || []).length],
+                        ['Inhab. administrativas', (d.antecedentes.inhabilitaciones_administrativas || []).length],
+                        ['Penalidades', (d.antecedentes.penalidades || []).length],
+                    ])
+                );
+                grid.append(antCard);
+            }
+            if (grid.childNodes.length) detailNodes.push(grid);
+        }
+
+        const portalOece = buildOecePortalUrl(resolvedPortalId);
+        const { actionsBar, morePanel } = buildExpandableSection(
+            'oece',
+            detailNodes,
+            [
+                extLink('Ver ficha en módulo OECE', `${oeceUrl}?cui=${encodeURIComponent(resolvedPortalId)}`),
+                extLink('Ir al portal oficial OECE', portalOece),
+            ]
+        );
+        body.append(actionsBar);
+        if (morePanel) body.append(morePanel);
+    }
+
+    function renderFranjaDeclaraciones(data, entidadMatched, entidadOriginal, anioConsultado) {
+        const djiItems = Array.isArray(data?.datos) ? data.datos : [];
+        const total = data?.paginacion?.total ?? djiItems.length;
+        const body = setFranjaState(
+            'declaraciones',
+            total > 0 ? `${total} registro(s)` : 'Sin registros locales',
+            total > 0 ? 'ok' : 'warn'
+        );
+        body.replaceChildren();
+
+        const anioText = anioConsultado ? ` (${anioConsultado})` : ' (histórico disponible)';
+        body.append(
+            el(
+                'p',
+                `${entidadMatched}${anioText}: ${total} declaración(es) jurada(s) asociada(s) a la entidad ejecutora (${entidadOriginal}).`,
+                'veeduria-note'
+            )
+        );
+
+        const formatRows = (items) => items.map((item) => [
+            item.codigo_ddjj || '-',
+            [item.nombres, item.apellido_paterno, item.apellido_materno].filter(Boolean).join(' ') || '-',
+            item.cargo || '-',
+            item.fecha_presentacion || '-',
+            item.entidad || '-',
+        ]);
+
+        if (djiItems.length > 0) {
+            body.append(
+                buildTable(
+                    ['Declarante', 'Cargo', 'Presentación'],
+                    djiItems.slice(0, 3).map((item) => [
+                        [item.nombres, item.apellido_paterno, item.apellido_materno].filter(Boolean).join(' ') || '-',
+                        item.cargo || '-',
+                        item.fecha_presentacion || '-',
+                    ])
+                )
+            );
+        }
+
+        const detailNodes = [];
+        if (djiItems.length > 3 || data?.fuente?.actualizado_al) {
+            if (djiItems.length > 0) {
+                detailNodes.push(
+                    buildTable(
+                        ['Código DDJJ', 'Declarante', 'Cargo', 'Presentación', 'Entidad'],
+                        formatRows(djiItems)
+                    )
+                );
+            }
+            if (data?.fuente?.actualizado_al) {
+                detailNodes.push(el('p', `Corte oficial Contraloría al ${data.fuente.actualizado_al}.`, 'veeduria-meta'));
+            }
+        }
+
+        const { actionsBar, morePanel } = buildExpandableSection(
+            'declaraciones',
+            detailNodes,
+            [
+                extLink('Ver declaraciones y mapa', declaracionesUrl),
+                extLink('Portal DJI Contraloría', 'https://appdji.contraloria.gob.pe/djic/'),
+            ]
+        );
+        body.append(actionsBar);
+        if (morePanel) body.append(morePanel);
+    }
+
+    function renderFranjaMefApi(data) {
+        const body = setFranjaState('mef-api', 'Disponible', 'ok');
+        body.replaceChildren();
+
+        const sit = data.estado_situacional_y_riesgos || {};
+        body.append(
+            buildSummaryMetrics([
+                ['Estado situacional', sit.estado_situacional || data.ssi_resumen?.estado],
+                ['Obra paralizada', sit.obra_paralizada],
+                ['Riesgos reportados', Array.isArray(sit.riesgos) ? sit.riesgos.length : 0],
+                ['Avance físico (%)', data.ssi_resumen?.avance_fisico],
+            ])
+        );
+
+        const grid = el('div', null, 'veeduria-subcards-grid');
+        if (data.ssi_resumen) {
+            const card = el('article', null, 'veeduria-source-card');
+            card.append(el('h3', 'Resumen Datos Abiertos SSI'));
+            card.append(
+                buildRecordList([
+                    ['Estado', data.ssi_resumen.estado],
+                    ['Situación', data.ssi_resumen.situacion],
+                    ['Costo actualizado', data.ssi_resumen.costo_actualizado],
+                    ['Devengado acumulado', data.ssi_resumen.devengado_acumulado],
+                    ['Avance físico (%)', data.ssi_resumen.avance_fisico],
+                ])
+            );
+            grid.append(card);
+        }
+
+        if (data.estado_situacional_y_riesgos) {
+            const card = el('article', null, 'veeduria-source-card');
+            card.append(el('h3', 'Estado Situacional F12B y Riesgos'));
+            card.append(
+                buildRecordList([
+                    ['Último periodo F12B', sit.ultimo_periodo_f12b],
+                    ['Estado situacional', sit.estado_situacional],
+                    ['Obra paralizada', sit.obra_paralizada],
+                    ['Riesgos reportados', Array.isArray(sit.riesgos) ? sit.riesgos.length : 0],
+                ])
+            );
+            grid.append(card);
+        }
+
+        const detailNodes = grid.childNodes.length ? [grid] : [];
+        const { actionsBar, morePanel } = buildExpandableSection('mef-api', detailNodes);
+        body.append(actionsBar);
+        if (morePanel) body.append(morePanel);
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cui = cuiInput.value.trim();
+
+        if (!/^[1-9][0-9]{6}$/.test(cui)) {
+            setStatus('Ingresa un CUI válido de 7 dígitos (sin iniciar en 0, sin espacios ni letras).', 'error');
+            cuiInput.focus();
+            return;
+        }
+
+        const refresh = refreshInput.checked ? '1' : '0';
+
+        submitBtn.disabled = true;
+        submitBtn.replaceChildren();
+        const spin = el('i', null, 'fas fa-spinner fa-spin');
+        spin.setAttribute('aria-hidden', 'true');
+        submitBtn.append(spin, ' Consultando...');
+
+        projectPanel.hidden = true;
+        franjasWrap.hidden = false;
+
+        setStatus(`Consultando CUI ${cui} en las fuentes oficiales...`);
+        setFranjaState('proyectos', 'Consultando...', 'loading', 'Detectando año fiscal y consultando Consulta Amigable (MEF), SSI y SEACE...');
+        setFranjaState('infobras', 'Consultando...', 'loading', 'Consultando fichas de obra en INFOBRAS...');
+        setFranjaState('oece', 'En espera...', 'loading', 'Esperando identificación del proveedor contratado...');
+        setFranjaState('declaraciones', 'En espera...', 'loading', 'Esperando entidad ejecutora para revisar declaraciones...');
+
+        const params = new URLSearchParams({ refresh });
+
+        let proyectosData = null;
+        let infobrasData = null;
+
+        const taskProyectos = (async () => {
+            try {
+                const { res, data } = await fetchJsonWithTimeout(
+                    `/api/proyectos/${encodeURIComponent(cui)}?${params}`,
+                    90000
+                );
+                if (!res.ok) {
+                    const retryAfter = res.headers.get('Retry-After');
+                    const msg = res.status === 429
+                        ? `Límite de 30 consultas por minuto alcanzado.${retryAfter ? ` Intenta en ${retryAfter}s.` : ''}`
+                        : (data?.message || Object.values(data?.errors || {}).flat()[0] || 'No se pudo obtener la información presupuestal del MEF.');
+                    const b = setFranjaState('proyectos', res.status === 429 ? 'Límite 429' : 'Error', 'err');
+                    b.replaceChildren(el('p', msg, 'veeduria-note'));
+                    return;
+                }
+
+                proyectosData = data;
+                const autoLabel = data.anio_detectado_automaticamente ? ' (automático)' : '';
+                projectPanel.replaceChildren(
+                    el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}${autoLabel}`, 'veeduria-eyebrow'),
+                    el('h2', data.proyecto?.nombre || 'Nombre de inversión no confirmado'),
+                    el(
+                        'p',
+                        [data.proyecto?.entidad, data.proyecto?.departamento].filter(Boolean).join(' · ') || 'Entidad no informada',
+                        'veeduria-note'
+                    ),
+                    el(
+                        'p',
+                        `Consultado: ${new Date(data.consultado_en).toLocaleString('es-PE')}${data.desde_cache ? ' (en caché)' : ''}`,
+                        'veeduria-meta'
+                    )
+                );
+                projectPanel.hidden = false;
+                renderFranjaProyectos(data);
+            } catch (err) {
+                const msg = err.name === 'AbortError'
+                    ? 'La consulta al portal del MEF superó el tiempo máximo de espera.'
+                    : err.message;
+                const b = setFranjaState('proyectos', 'Error', 'err');
+                b.replaceChildren(el('p', msg, 'veeduria-note'));
+            }
+        })();
+
+        const taskInfobras = (async () => {
+            try {
+                const { res, data } = await fetchJsonWithTimeout(
+                    `/api/infobras/cui/${encodeURIComponent(cui)}`,
+                    75000
+                );
+                infobrasData = data;
+                renderFranjaInfobras(data, res.status);
+            } catch (err) {
+                const msg = err.name === 'AbortError'
+                    ? 'La consulta a INFOBRAS superó el tiempo máximo de espera.'
+                    : err.message;
+                const b = setFranjaState('infobras', 'Error', 'err');
+                b.replaceChildren(el('p', msg, 'veeduria-note'));
+                const { actionsBar } = buildExpandableSection(
+                    'infobras',
+                    [],
+                    [extLink('Ir al portal INFOBRAS', 'https://infobras.contraloria.gob.pe/infobrasweb')]
+                );
+                b.append(actionsBar);
+            }
+        })();
+
+        const franjaMefApi = document.getElementById('franja-mef-api');
+        const taskMefApi = (async () => {
+            if (!mefApiUrl) {
+                if (franjaMefApi) franjaMefApi.hidden = true;
+                return;
+            }
+            if (franjaMefApi) franjaMefApi.hidden = false;
+            setFranjaState('mef-api', 'Consultando...', 'loading', 'Consultando Datos Abiertos MEF...');
+            try {
+                const { res, data } = await fetchJsonWithTimeout(
+                    `${mefApiUrl}/api/v1/obra/${encodeURIComponent(cui)}`,
+                    45000
+                );
+                if (!res.ok) {
+                    const b = setFranjaState('mef-api', 'No disponible', 'warn');
+                    b.replaceChildren(el('p', data?.detail || 'No se encontraron registros en MEF Datos Abiertos.', 'veeduria-note'));
+                    return;
+                }
+                renderFranjaMefApi(data);
+            } catch {
+                const b = setFranjaState('mef-api', 'No disponible', 'warn');
+                b.replaceChildren(el('p', 'Servicio de Datos Abiertos no disponible en este momento.', 'veeduria-note'));
+            }
+        })();
+
+        await Promise.allSettled([taskProyectos, taskInfobras]);
+
+        const taskOece = (async () => {
+            const fallbackProveedores = Array.isArray(proyectosData?.fuentes?.proveedores?.datos)
+                ? proyectosData.fuentes.proveedores.datos
+                : [];
+            const rawRuc = fallbackProveedores[0]?.ruc;
+            const validRuc = typeof rawRuc === 'string' && /^[A-Za-z0-9\-]{3,30}$/.test(rawRuc.trim())
+                ? rawRuc.trim()
+                : null;
+            const oeceId = validRuc || cui;
+
+            setFranjaState('oece', 'Consultando...', 'loading', `Consultando ficha OECE (${oeceId})...`);
+            try {
+                const { res, data } = await fetchJsonWithTimeout(
+                    `/oece/proveedor/${encodeURIComponent(oeceId)}`,
+                    40000
+                );
+                renderFranjaOece(res, data, oeceId, fallbackProveedores);
+            } catch (err) {
+                const msg = err.name === 'AbortError'
+                    ? 'El servidor oficial de OECE superó el tiempo máximo de espera.'
+                    : (err.message || 'No se pudo consultar el portal OECE.');
+                renderFranjaOece(null, { message: msg }, oeceId, fallbackProveedores);
+            }
+        })();
+
+        const taskDeclaraciones = (async () => {
+            const rawEntidad = proyectosData?.proyecto?.entidad || infobrasData?.data?.[0]?.entidad || null;
+            const matchedEntidad = matchDjiEntidad(rawEntidad);
+
+            if (!matchedEntidad) {
+                const b = setFranjaState('declaraciones', 'Sin coincidencia local', 'warn');
+                const detalle = rawEntidad
+                    ? `La entidad ejecutora (${rawEntidad}) no pertenece al catálogo local de Lambayeque (${djiEntidades.join(', ')}).`
+                    : `No se identificó la entidad ejecutora del CUI ${cui} para cruzar con el catálogo local de DJI.`;
+                b.replaceChildren(el('p', detalle, 'veeduria-note'));
+                const { actionsBar } = buildExpandableSection(
+                    'declaraciones',
+                    [],
+                    [
+                        extLink('Ver declaraciones y mapa', declaracionesUrl),
+                        extLink('Portal DJI Contraloría', 'https://appdji.contraloria.gob.pe/djic/'),
+                    ]
+                );
+                b.append(actionsBar);
+                return;
+            }
+
+            setFranjaState('declaraciones', 'Consultando...', 'loading', `Buscando declaraciones de ${matchedEntidad}...`);
+            try {
+                const detectedYear = proyectosData?.anio_fiscal ? String(proyectosData.anio_fiscal) : null;
+                const q = new URLSearchParams(detectedYear ? { entidad: matchedEntidad, anio: detectedYear } : { entidad: matchedEntidad });
+                let { res, data } = await fetchJsonWithTimeout(`/api/declaraciones?${q}`, 20000);
+                let anioUsado = detectedYear;
+
+                if (detectedYear && res.ok && (data?.paginacion?.total ?? 0) === 0) {
+                    const qAll = new URLSearchParams({ entidad: matchedEntidad });
+                    const retry = await fetchJsonWithTimeout(`/api/declaraciones?${qAll}`, 20000);
+                    if (retry.res.ok) {
+                        res = retry.res;
+                        data = retry.data;
+                        anioUsado = null;
+                    }
+                }
+
+                if (!res.ok) {
+                    const b = setFranjaState('declaraciones', 'Error', 'err');
+                    b.replaceChildren(el('p', data?.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
+                    return;
+                }
+
+                renderFranjaDeclaraciones(data, matchedEntidad, rawEntidad, anioUsado);
+            } catch (err) {
+                const b = setFranjaState('declaraciones', 'Error', 'err');
+                b.replaceChildren(el('p', err.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
+            }
+        })();
+
+        await Promise.allSettled([taskOece, taskDeclaraciones, taskMefApi]);
+
+        setStatus(`Consulta completada para el CUI ${cui}. Usa "Ver más" en cada franja para revisar el detalle completo.`, 'success');
+        history.replaceState(
+            null,
+            '',
+            `?cui=${encodeURIComponent(cui)}`
+        );
+        resetBtn();
+    });
+
+    const qs = new URLSearchParams(location.search);
+    const initialCui = qs.get('cui');
+    if (initialCui && /^[1-9][0-9]{6}$/.test(initialCui)) {
+        cuiInput.value = initialCui;
+        form.requestSubmit();
+    }
+});

@@ -38,6 +38,28 @@ return [
         'channel_id' => env('YOUTUBE_CHANNEL_ID', ''),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Configuración del Scraper de INFOBRAS (Contraloría General de la República)
+    |--------------------------------------------------------------------------
+    | Endpoint y credenciales para consultar el estado de obras públicas por CUI.
+    */
+    'infobras' => [
+        'base_url' => env('INFOBRAS_BASE_URL', 'https://infobras.contraloria.gob.pe/InfobrasWeb'),
+        'endpoint' => env('INFOBRAS_ENDPOINT', '/Mapa/MapaEstadistico/BusquedaAvanzada'),
+        'method' => env('INFOBRAS_METHOD', 'POST'), // 'POST' o 'GET'
+        'timeout' => (int) env('INFOBRAS_TIMEOUT', 60),
+        'connect_timeout' => (int) env('INFOBRAS_CONNECT_TIMEOUT', 45),
+        'max_retries' => (int) env('INFOBRAS_MAX_RETRIES', 3),
+        'retry_delay' => (int) env('INFOBRAS_RETRY_DELAY', 2),
+        'delay_min' => (float) env('INFOBRAS_DELAY_MIN', 2.0),
+        'delay_max' => (float) env('INFOBRAS_DELAY_MAX', 3.5),
+        'cookie' => env('INFOBRAS_COOKIE', ''),
+        'user_agent' => env('INFOBRAS_USER_AGENT', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36'),
+    ],
 
+    'mef_api' => [
+        'url' => rtrim((string) env('MEF_API_URL', ''), '/'),
+    ],
 
 ];

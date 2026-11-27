@@ -24,6 +24,7 @@
             <a href="{{ route('publications') }}" class="footer-link {{ request()->routeIs('publications') ? 'active' : '' }}">Publicaciones</a>
             <a href="{{ route('actividades') }}" class="footer-link {{ request()->routeIs('actividades') ? 'active' : '' }}">Actividades</a>
             <a href="{{ route('observatory') }}" class="footer-link {{ request()->routeIs('observatory') ? 'active' : '' }}">Observatorio</a>
+            <a href="{{ route('veeduria') }}" class="footer-link {{ request()->routeIs('veeduria') ? 'active' : '' }}">Veeduría</a>
             <a href="{{ route('contact') }}" class="footer-link {{ request()->routeIs('contact') ? 'active' : '' }}">Contacto</a>
             <a href="{{ route('login') }}" class="footer-link {{ request()->routeIs('login') ? 'active' : '' }}">Intranet</a>
         </nav>
