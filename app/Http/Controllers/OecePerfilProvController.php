@@ -20,6 +20,14 @@ class OecePerfilProvController extends Controller
      */
     public function show(Request $request, string $cui)
     {
+        $cui = trim($cui);
+        if (! $this->isValidIdentifier($cui)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Identificador inválido. Use entre 3 y 30 caracteres alfanuméricos o guiones.',
+            ], 422);
+        }
+
         $result = $this->service->consultarPorCui($cui);
 
         if (!$result['success']) {
@@ -30,25 +38,27 @@ class OecePerfilProvController extends Controller
     }
 
     /**
-     * Permite consultar por query param: GET /oece/proveedor?cui=...
-     */
-    /**
      * Muestra la página de consulta manual.
      */
     public function form(Request $request)
     {
-        $cui = trim((string) $request->query('cui', ''));
+        $raw = $request->query('cui', '');
+        $cui = is_string($raw) ? trim($raw) : '';
         $data = null;
         $error = null;
         $message = null;
 
         if ($cui !== '') {
-            $result = $this->service->consultarPorCui($cui);
-            if ($result['success']) {
-                $data = $result['data'];
-                $message = $result['message'];
+            if (! $this->isValidIdentifier($cui)) {
+                $error = 'Identificador inválido. Use entre 3 y 30 caracteres alfanuméricos o guiones.';
             } else {
-                $error = $result['message'];
+                $result = $this->service->consultarPorCui($cui);
+                if ($result['success']) {
+                    $data = $result['data'];
+                    $message = $result['message'];
+                } else {
+                    $error = $result['message'];
+                }
             }
         }
 
@@ -60,15 +70,31 @@ class OecePerfilProvController extends Controller
         ]);
     }
 
+    /**
+     * Permite consultar por query param: GET /oece/proveedor?cui=...
+     */
     public function consultar(Request $request)
     {
-        $cui = (string) $request->query('cui', '');
+        $raw = $request->query('cui', '');
+        $cui = is_string($raw) ? trim($raw) : '';
+        if (! $this->isValidIdentifier($cui)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Identificador inválido. Use entre 3 y 30 caracteres alfanuméricos o guiones.',
+            ], 422);
+        }
+
         $result = $this->service->consultarPorCui($cui);
 
         if (!$result['success']) {
-            return response()->json($result, 422);
+            return response()->json($result, 404);
         }
 
         return response()->json($result, 200);
+    }
+
+    private function isValidIdentifier(string $value): bool
+    {
+        return preg_match('/^[A-Za-z0-9\-]{3,30}$/', $value) === 1;
     }
 }

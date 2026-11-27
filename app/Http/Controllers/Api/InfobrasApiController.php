@@ -8,7 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Services\InfobrasScraperService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http; // <-- Importación añadida para hacer las peticiones
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Controlador API para la consulta y extracción de obras públicas desde INFOBRAS.
@@ -46,19 +47,21 @@ class InfobrasApiController extends Controller
 
         $cuiString = trim((string) $cuiConsultar);
 
-        if (!ctype_digit($cuiString)) {
+        if (preg_match('/^[1-9]\d{4,10}$/', $cuiString) !== 1) {
             return response()->json([
                 'success' => false,
                 'status' => 'error',
-                'message' => 'El formato del CUI es inválido. Debe contener únicamente dígitos numéricos.',
+                'message' => 'El formato del CUI es inválido. Debe contener entre 5 y 11 dígitos numéricos sin iniciar en cero.',
                 'data' => [],
             ], 422);
         }
 
         // --- PASO 1: BÚSQUEDA INICIAL ---
+        $page = max(1, min(50, (int) $request->input('page', 1)));
+        $pageSize = max(1, min(20, (int) $request->input('page_size', 20)));
         $resultado = $this->scraper->consultarPorCui($cuiString, [
-            'page' => (int) $request->input('page', 1),
-            'page_size' => (int) $request->input('page_size', 20),
+            'page' => $page,
+            'page_size' => $pageSize,
         ]);
 
         // --- PASO 2: ENRIQUECIMIENTO MULTI-ENDPOINT (FILTRO GLOBAL + ATRIBUTOS DOM + FECHAS) ---
@@ -82,8 +85,11 @@ class InfobrasApiController extends Controller
                 return trim(preg_replace('/\s+/', ' ', $texto));
             };
 
+            $enrichedCount = 0;
             foreach ($resultado['data'] as &$obra) {
-                $codigo = $obra['codigo_infobras'] ?? null;
+                unset($obra['raw']);
+                $codigoRaw = $obra['codigo_infobras'] ?? null;
+                $codigo = is_scalar($codigoRaw) ? trim((string) $codigoRaw) : null;
 
                 // Inicializar claves nuevas para mantener consistencia en el JSON
                 $obra['departamento'] = $obra['departamento'] ?? null;
@@ -91,14 +97,20 @@ class InfobrasApiController extends Controller
                 $obra['distrito']     = $obra['distrito'] ?? null;
                 $obra['fecha_inicio'] = $obra['fecha_inicio'] ?? null;
                 $obra['fecha_fin']    = $obra['fecha_fin'] ?? null;
-                
-                if ($codigo) {
+
+                if ($enrichedCount >= 10) {
+                    continue;
+                }
+
+                if ($codigo !== null && ctype_digit($codigo)) {
+                    $enrichedCount++;
+                    $safeCodigo = rawurlencode($codigo);
                     try {
                         // =======================================================
                         // ENDPOINT 1: DATOS GENERALES
                         // =======================================================
-                        $urlGen = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$codigo}";
-                        $respGen = Http::timeout(15)->withoutVerifying()->withHeaders($headers)->get($urlGen);
+                        $urlGen = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$safeCodigo}";
+                        $respGen = $this->infobrasHttp(15)->withHeaders($headers)->get($urlGen);
                         
                         if ($respGen->successful()) {
                             $textoGen = $sanitizador($respGen->body());
@@ -150,8 +162,8 @@ class InfobrasApiController extends Controller
                         // =======================================================
                         // ENDPOINT 2: DATOS DE EJECUCIÓN
                         // =======================================================
-                        $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$codigo}";
-                        $respEjec = Http::timeout(15)->withoutVerifying()->withHeaders($headers)->get($urlEjec);
+                        $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}";
+                        $respEjec = $this->infobrasHttp(15)->withHeaders($headers)->get($urlEjec);
 
                         if ($respEjec->successful()) {
                             $textoEjec = $sanitizador($respEjec->body());
@@ -190,8 +202,8 @@ class InfobrasApiController extends Controller
                             empty($obra['fecha_inicio']) ||
                             empty($obra['fecha_fin'])
                         ) {
-                            $urlSumario = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={$codigo}";
-                            $respSumario = Http::timeout(15)->withoutVerifying()->withHeaders($headers)->get($urlSumario);
+                            $urlSumario = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={$safeCodigo}";
+                            $respSumario = $this->infobrasHttp(15)->withHeaders($headers)->get($urlSumario);
                             
                             if ($respSumario->successful()) {
                                 $htmlSumario = $respSumario->body();
@@ -226,24 +238,12 @@ class InfobrasApiController extends Controller
                             }
                         }
 
-                        // =======================================================
-                        // SINCRONIZACIÓN CON EL BLOQUE 'RAW'
-                        // =======================================================
-                        if (isset($obra['raw']) && is_array($obra['raw'])) {
-                            $obra['raw']['EntidadNombre']        = $obra['entidad'] ?? null;
-                            $obra['raw']['ModalidadEjecucion']   = $obra['modalidad'] ?? null;
-                            $obra['raw']['Monto']                = $obra['monto'] ?? null;
-                            $obra['raw']['AvanceFisico']         = $obra['avance_fisico'] ?? null;
-                            $obra['raw']['Contratista']          = $obra['contratista'] ?? null;
-                            $obra['raw']['Departamento']         = $obra['departamento'] ?? null;
-                            $obra['raw']['Provincia']            = $obra['provincia'] ?? null;
-                            $obra['raw']['Distrito']             = $obra['distrito'] ?? null;
-                            $obra['raw']['FechaInicioEjecucion'] = $obra['fecha_inicio'] ?? null;
-                            $obra['raw']['FechaFinalizacion']    = $obra['fecha_fin'] ?? null;
-                        }
-
-                    } catch (\Exception $e) {
-                        $obra['error_detalle_ficha'] = "Error consultando endpoints: " . $e->getMessage();
+                    } catch (\Throwable $e) {
+                        Log::warning('Error consultando detalle INFOBRAS', [
+                            'cui' => $cuiString,
+                            'codigo_infobras' => $codigo,
+                            'error' => $e->getMessage(),
+                        ]);
                     }
                     
                     usleep(1500000); 
@@ -268,13 +268,12 @@ class InfobrasApiController extends Controller
             'total_obras' => $resultado['total'] ?? 0,
             'message' => $resultado['message'] ?? '',
             'data' => $resultado['data'] ?? [],
-            'error_detail' => $resultado['error_detail'] ?? null,
         ], $httpCode);
     }
 
     /**
      * Consulta un lote de CUIs.
-     * Recibe: { "cuis": ["2314930", "2111665", ...], "limite": 20 }
+     * Recibe: { "cuis": ["2314930", "2111665", ...], "limite": 10 }
      *
      * @param Request $request
      * @return JsonResponse
@@ -293,7 +292,7 @@ class InfobrasApiController extends Controller
         }
 
         // Límite de seguridad para peticiones HTTP síncronas
-        $maxLote = (int) config('services.infobras.max_batch_web', 30);
+        $maxLote = min(max(1, (int) config('services.infobras.max_batch_web', 10)), 10);
         if (count($cuis) > $maxLote) {
             return response()->json([
                 'success' => false,
@@ -303,7 +302,29 @@ class InfobrasApiController extends Controller
             ], 422);
         }
 
-        $resultados = $this->scraper->consultarMultiples($cuis);
+        $cuisLimpios = [];
+        foreach ($cuis as $item) {
+            if (!is_string($item) && !is_int($item)) {
+                return response()->json([
+                    'success' => false,
+                    'status' => 'error',
+                    'message' => 'Todos los elementos del lote deben ser CUIs numéricos válidos.',
+                    'data' => [],
+                ], 422);
+            }
+            $limpio = trim((string) $item);
+            if (preg_match('/^[1-9]\d{4,10}$/', $limpio) !== 1) {
+                return response()->json([
+                    'success' => false,
+                    'status' => 'error',
+                    'message' => 'Uno o más CUIs del lote tienen formato inválido (use 5-11 dígitos sin iniciar en cero).',
+                    'data' => [],
+                ], 422);
+            }
+            $cuisLimpios[] = $limpio;
+        }
+
+        $resultados = $this->scraper->consultarMultiples($cuisLimpios);
 
         $totalExitosos = count(array_filter($resultados, fn($r) => $r['status'] === 'success'));
         $totalNoEncontrados = count(array_filter($resultados, fn($r) => $r['status'] === 'not_found'));
@@ -311,7 +332,7 @@ class InfobrasApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'total_consultados' => count($cuis),
+            'total_consultados' => count($cuisLimpios),
             'resumen' => [
                 'con_obras' => $totalExitosos,
                 'sin_obras' => $totalNoEncontrados,
@@ -339,9 +360,18 @@ class InfobrasApiController extends Controller
             'servicio' => 'INFOBRAS Contraloría',
             'estado' => $enLinea ? 'online' : 'degraded_or_offline',
             'latencia_ms' => $latenciaMs,
-            'detalle' => $prueba['message'] ?? '',
-            'http_code_origen' => $prueba['http_code'] ?? null,
-            'status_scraper' => $prueba['status'] ?? 'unknown',
+            'detalle' => $enLinea ? 'Servicio operativo.' : 'El portal oficial no respondió correctamente.',
         ], $enLinea ? 200 : 503);
+    }
+
+    protected function infobrasHttp(int $timeout = 15)
+    {
+        $client = Http::timeout($timeout)->connectTimeout(8);
+        $caBundle = config('proyectos.ca_bundle');
+        if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
+            $client = $client->withOptions(['verify' => $caBundle]);
+        }
+
+        return $client;
     }
 }

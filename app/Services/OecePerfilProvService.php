@@ -43,6 +43,11 @@ class OecePerfilProvService
         return $client;
     }
 
+    protected function isValidPathIdentifier(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^[A-Za-z0-9\-]{3,30}$/', trim($value)) === 1;
+    }
+
     /**
      * Consulta y devuelve los datos estructurados del proveedor para un CUI/RUC.
      *
@@ -54,13 +59,14 @@ class OecePerfilProvService
         $cui = trim($cui);
 
         // Validación de formato antes de consultar
-        if ($cui === '' || !preg_match('/^[A-Za-z0-9\-]{3,30}$/', $cui)) {
+        if (!$this->isValidPathIdentifier($cui)) {
             return [
                 'success' => false,
                 'message' => 'Formato de CUI/identificador inválido. Use solo caracteres alfanuméricos o guiones (3-30 caracteres).',
             ];
         }
 
+        $safeCui = rawurlencode($cui);
         $fichaJson = null;
         $proveedor = null;
         $tieneDatos = false;
@@ -74,7 +80,7 @@ class OecePerfilProvService
             if (!$esCuiProyecto) {
                 try {
                     $fichaResponse = $this->http(20, 1)
-                        ->get("{$this->baseUrlBus}/ficha/{$cui}");
+                        ->get("{$this->baseUrlBus}/ficha/{$safeCui}");
 
                     if ($fichaResponse->successful()) {
                         $fichaJson = $fichaResponse->json();
@@ -125,27 +131,29 @@ class OecePerfilProvService
                                 ];
                             }, $tarjetas);
 
-                            // Si solo hay un resultado, intentar ficha completa; si expira, devolver al menos la tarjeta
+                            // Si solo hay un resultado, validar código antes de construir ruta (anti path-traversal/SSRF)
                             if (count($tarjetas) === 1) {
-                                $codigo = $tarjetas[0]['codProv'] ?? $tarjetas[0]['numRuc'] ?? null;
-                                if ($codigo) {
+                                $codigoRaw = $tarjetas[0]['codProv'] ?? $tarjetas[0]['numRuc'] ?? null;
+                                $codigo = is_scalar($codigoRaw) ? trim((string) $codigoRaw) : null;
+                                if ($this->isValidPathIdentifier($codigo)) {
+                                    $safeCodigo = rawurlencode($codigo);
                                     try {
-                                        $ficha2 = $this->http(18, 0)->get("{$this->baseUrlBus}/ficha/{$codigo}");
+                                        $ficha2 = $this->http(18, 0)->get("{$this->baseUrlBus}/ficha/{$safeCodigo}");
                                         if ($ficha2->successful()) {
                                             $fj = $ficha2->json();
                                             $prov2 = $fj['proveedorT01'] ?? null;
                                             if (is_array($prov2) && (!empty($prov2['nomRzsProv']) || !empty($prov2['numRuc']))) {
                                                 $resumen2 = null;
                                                 try {
-                                                    $rr = $this->http(18, 0)->get("{$this->baseUrlCns}/ficha/{$codigo}/resumen");
+                                                    $rr = $this->http(18, 0)->get("{$this->baseUrlCns}/ficha/{$safeCodigo}/resumen");
                                                     if ($rr->successful()) $resumen2 = $rr->json();
                                                 } catch (\Throwable $e) {}
                                                 $grupos2 = null;
                                                 try {
-                                                    $gg = $this->http(15, 0)->get("{$this->baseUrlCns}/smv/{$codigo}/grupos");
+                                                    $gg = $this->http(15, 0)->get("{$this->baseUrlCns}/smv/{$safeCodigo}/grupos");
                                                     if ($gg->successful()) $grupos2 = $gg->json();
                                                 } catch (\Throwable $e) {}
-                                                $data2 = $this->buildData((string) $codigo, $prov2, $fj, $resumen2, $grupos2);
+                                                $data2 = $this->buildData($codigo, $prov2, $fj, $resumen2, $grupos2);
                                                 $data2['tipo_resultado'] = 'ficha';
                                                 return [
                                                     'success' => true,
@@ -196,7 +204,7 @@ class OecePerfilProvService
             $resumen = null;
             try {
                 $resumenResponse = $this->http(20, 1)
-                    ->get("{$this->baseUrlCns}/ficha/{$cui}/resumen");
+                    ->get("{$this->baseUrlCns}/ficha/{$safeCui}/resumen");
 
                 if ($resumenResponse->successful()) {
                     $resumen = $resumenResponse->json();
@@ -214,7 +222,7 @@ class OecePerfilProvService
             $grupos = null;
             try {
                 $gruposResponse = $this->http(15, 0)
-                    ->get("{$this->baseUrlCns}/smv/{$cui}/grupos");
+                    ->get("{$this->baseUrlCns}/smv/{$safeCui}/grupos");
 
                 if ($gruposResponse->successful()) {
                     $grupos = $gruposResponse->json();

@@ -3,8 +3,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!form) return;
 
     const cuiInput = document.getElementById('veeduriaCui');
-    const yearInput = document.getElementById('veeduriaYear');
-    const sourceInput = document.getElementById('veeduriaSource');
     const refreshInput = document.getElementById('veeduriaRefresh');
     const submitBtn = document.getElementById('veeduriaSubmitBtn');
     const statusBox = document.getElementById('veeduriaEstado');
@@ -67,9 +65,32 @@ document.addEventListener('DOMContentLoaded', () => {
         return node;
     }
 
+    function sanitizeUrl(href) {
+        if (typeof href !== 'string') return '#';
+        const trimmed = href.trim();
+        if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+        try {
+            const parsed = new URL(trimmed);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.href;
+            }
+        } catch {
+            return '#';
+        }
+        return '#';
+    }
+
+    function buildOecePortalUrl(identifier) {
+        const clean = String(identifier || '').trim();
+        if (/^\d{11}$/.test(clean) || (/^[A-Za-z0-9\-]{8,30}$/.test(clean) && !/^\d{7}$/.test(clean))) {
+            return `https://apps.oece.gob.pe/perfilprov-ui/ficha/${encodeURIComponent(clean)}`;
+        }
+        return 'https://apps.oece.gob.pe/perfilprov-ui/';
+    }
+
     function extLink(text, href) {
         const a = el('a', text, 'veeduria-source-link');
-        a.href = href;
+        a.href = sanitizeUrl(href);
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         return a;
@@ -514,12 +535,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderFranjaOece(res, data, searchedId, fallbackProveedores = []) {
-        const portalOece = 'https://apps.oece.gob.pe/perfilprov-ui/';
         const localOece = `${oeceUrl}?cui=${encodeURIComponent(searchedId)}`;
 
         if (!res?.ok || !data?.success || !data?.data) {
             if (Array.isArray(fallbackProveedores) && fallbackProveedores.length > 0) {
                 const first = fallbackProveedores[0];
+                const resolvedId = first.ruc || searchedId;
+                const portalOece = buildOecePortalUrl(resolvedId);
                 const body = setFranjaState('oece', 'Parcial (respaldo OECE)', 'warn');
                 body.replaceChildren();
                 body.append(
@@ -555,8 +577,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     'oece',
                     detailNodes,
                     [
-                        extLink('Ver ficha en módulo OECE', localOece),
-                        extLink('Portal oficial OECE', portalOece),
+                        extLink('Ver ficha en módulo OECE', `${oeceUrl}?cui=${encodeURIComponent(resolvedId)}`),
+                        extLink('Ir al portal oficial OECE', portalOece),
                     ]
                 );
                 body.append(actionsBar);
@@ -564,6 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            const portalOece = buildOecePortalUrl(searchedId);
             const body = setFranjaState('oece', res?.status === 404 ? 'Sin resultados' : 'No disponible', 'warn');
             body.replaceChildren(
                 el('p', data?.message || `No se encontraron datos en OECE para el identificador ${searchedId}.`, 'veeduria-note')
@@ -573,7 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 [],
                 [
                     extLink('Consultar en módulo OECE', localOece),
-                    extLink('Consultar en portal OECE', portalOece),
+                    extLink('Ir al portal oficial OECE', portalOece),
                 ]
             );
             body.append(actionsBar);
@@ -585,9 +608,11 @@ document.addEventListener('DOMContentLoaded', () => {
         body.replaceChildren();
 
         const detailNodes = [];
+        let resolvedPortalId = searchedId;
 
         if (d.tipo_resultado === 'lista' && Array.isArray(d.proveedores)) {
             const first = d.proveedores[0] || {};
+            resolvedPortalId = first.ruc || first.codigo_proveedor || searchedId;
             body.append(
                 buildSummaryMetrics([
                     ['Proveedores encontrados', d.proveedores.length],
@@ -610,11 +635,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 )
             );
         } else {
+            resolvedPortalId = d.proveedor?.ruc || d.proveedor?.codigo || d.cui || searchedId;
             const sancionesCount = Array.isArray(d.antecedentes?.sanciones) ? d.antecedentes.sanciones.length : 0;
             body.append(
                 buildSummaryMetrics([
                     ['Razón social', d.proveedor?.razon_social],
-                    ['RUC / Código', d.proveedor?.ruc || d.cui || searchedId],
+                    ['RUC / Código', resolvedPortalId],
                     ['Apto para contratar', d.proveedor ? Boolean(d.proveedor.apto_contratar) : null],
                     ['Sanciones', sancionesCount],
                 ])
@@ -627,7 +653,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 provCard.append(
                     buildRecordList([
                         ['Razón social', d.proveedor.razon_social],
-                        ['RUC / Código', d.proveedor.ruc || d.cui || searchedId],
+                        ['RUC / Código', resolvedPortalId],
                         ['Habilitado', Boolean(d.proveedor.habilitado)],
                         ['Apto para contratar', Boolean(d.proveedor.apto_contratar)],
                         ['Teléfonos', (d.proveedor.telefonos || []).join(', ')],
@@ -668,12 +694,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (grid.childNodes.length) detailNodes.push(grid);
         }
 
+        const portalOece = buildOecePortalUrl(resolvedPortalId);
         const { actionsBar, morePanel } = buildExpandableSection(
             'oece',
             detailNodes,
             [
-                extLink('Ver ficha en módulo OECE', localOece),
-                extLink('Portal oficial OECE', portalOece),
+                extLink('Ver ficha en módulo OECE', `${oeceUrl}?cui=${encodeURIComponent(resolvedPortalId)}`),
+                extLink('Ir al portal oficial OECE', portalOece),
             ]
         );
         body.append(actionsBar);
@@ -807,8 +834,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const year = yearInput.value.trim();
-        const source = sourceInput.value;
         const refresh = refreshInput.checked ? '1' : '0';
 
         submitBtn.disabled = true;
@@ -821,12 +846,12 @@ document.addEventListener('DOMContentLoaded', () => {
         franjasWrap.hidden = false;
 
         setStatus(`Consultando CUI ${cui} en las fuentes oficiales...`);
-        setFranjaState('proyectos', 'Consultando...', 'loading', 'Consultando Consulta Amigable (MEF), SSI y SEACE...');
+        setFranjaState('proyectos', 'Consultando...', 'loading', 'Detectando año fiscal y consultando Consulta Amigable (MEF), SSI y SEACE...');
         setFranjaState('infobras', 'Consultando...', 'loading', 'Consultando fichas de obra en INFOBRAS...');
         setFranjaState('oece', 'En espera...', 'loading', 'Esperando identificación del proveedor contratado...');
         setFranjaState('declaraciones', 'En espera...', 'loading', 'Esperando entidad ejecutora para revisar declaraciones...');
 
-        const params = new URLSearchParams({ year, source, refresh });
+        const params = new URLSearchParams({ refresh });
 
         let proyectosData = null;
         let infobrasData = null;
@@ -848,8 +873,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 proyectosData = data;
+                const autoLabel = data.anio_detectado_automaticamente ? ' (automático)' : '';
                 projectPanel.replaceChildren(
-                    el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}`, 'veeduria-eyebrow'),
+                    el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}${autoLabel}`, 'veeduria-eyebrow'),
                     el('h2', data.proyecto?.nombre || 'Nombre de inversión no confirmado'),
                     el(
                         'p',
@@ -972,11 +998,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             setFranjaState('declaraciones', 'Consultando...', 'loading', `Buscando declaraciones de ${matchedEntidad}...`);
             try {
-                const q = new URLSearchParams({ entidad: matchedEntidad, anio: year });
+                const detectedYear = proyectosData?.anio_fiscal ? String(proyectosData.anio_fiscal) : null;
+                const q = new URLSearchParams(detectedYear ? { entidad: matchedEntidad, anio: detectedYear } : { entidad: matchedEntidad });
                 let { res, data } = await fetchJsonWithTimeout(`/api/declaraciones?${q}`, 20000);
-                let anioUsado = year;
+                let anioUsado = detectedYear;
 
-                if (res.ok && (data?.paginacion?.total ?? 0) === 0) {
+                if (detectedYear && res.ok && (data?.paginacion?.total ?? 0) === 0) {
                     const qAll = new URLSearchParams({ entidad: matchedEntidad });
                     const retry = await fetchJsonWithTimeout(`/api/declaraciones?${qAll}`, 20000);
                     if (retry.res.ok) {
@@ -1005,14 +1032,12 @@ document.addEventListener('DOMContentLoaded', () => {
         history.replaceState(
             null,
             '',
-            `?cui=${encodeURIComponent(cui)}&year=${encodeURIComponent(year)}&source=${encodeURIComponent(source)}`
+            `?cui=${encodeURIComponent(cui)}`
         );
         resetBtn();
     });
 
     const qs = new URLSearchParams(location.search);
-    if (qs.get('year')) yearInput.value = qs.get('year');
-    if (qs.get('source')) sourceInput.value = qs.get('source');
     const initialCui = qs.get('cui');
     if (initialCui && /^[1-9][0-9]{6}$/.test(initialCui)) {
         cuiInput.value = initialCui;

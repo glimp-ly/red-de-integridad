@@ -47,7 +47,7 @@ class ProyectoController extends Controller
         )->validate();
 
         return [
-            'year' => isset($validated['year']) ? (int) $validated['year'] : (int) now()->format('Y'),
+            'year' => isset($validated['year']) ? (int) $validated['year'] : null,
             'source' => (string) $validated['source'],
             'refresh' => (bool) ($validated['refresh'] ?? false),
         ];

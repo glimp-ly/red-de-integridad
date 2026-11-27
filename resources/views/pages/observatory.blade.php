@@ -151,58 +151,82 @@
         const res = document.getElementById('oeceResult');
         if(!btn) return;
 
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeOecePortalUrl(identifier) {
+            const clean = String(identifier || '').trim();
+            if (/^\d{11}$/.test(clean) || (/^[A-Za-z0-9\-]{8,30}$/.test(clean) && !/^\d{7}$/.test(clean))) {
+                return 'https://apps.oece.gob.pe/perfilprov-ui/ficha/' + encodeURIComponent(clean);
+            }
+            return 'https://apps.oece.gob.pe/perfilprov-ui/';
+        }
+
         async function consultarOece() {
             const cui = (input.value || '').trim();
             if(!cui){ msg.innerHTML = '<span style="color:#b00020;">Ingrese un identificador.</span>'; return; }
-            msg.innerHTML = 'Consultando...';
+            msg.textContent = 'Consultando...';
             res.innerHTML = '';
             res.style.display = 'block';
             try {
                 const r = await fetch('/oece/proveedor/' + encodeURIComponent(cui));
                 const j = await r.json();
-                if(!j.success){ msg.innerHTML = '<span style="color:#b00020;">' + (j.message || 'No encontrado') + '</span>'; return; }
+                if(!j.success){ msg.innerHTML = '<span style="color:#b00020;">' + escapeHtml(j.message || 'No encontrado') + '</span>'; return; }
                 msg.innerHTML = '<span style="color:#7a9a4a;">Consulta realizada correctamente.</span>';
                 const d = j.data;
                 if (d.tipo_resultado === 'lista') {
                     const list = d.proveedores || [];
                     if (!list.length) { msg.innerHTML = '<span style="color:#b00020;">Sin resultados.</span>'; return; }
-                    res.innerHTML = list.map((p, idx) => `
+                    res.innerHTML = list.map((p, idx) => {
+                        const code = p.codigo_proveedor || p.ruc || '';
+                        const portalUrl = safeOecePortalUrl(p.ruc || p.codigo_proveedor);
+                        return `
                         <div style="background:#f9fdf5;padding:1.2rem;border-radius:10px;border:1px solid #eaf2e0;box-shadow:0 2px 6px rgba(146,180,89,.12);margin-bottom:1rem;">
-                            <h3 style="margin:0 0 .6rem;color:#1f3864;font-size:1.15rem;font-weight:700;">${p.razon_social || '-'}</h3>
+                            <h3 style="margin:0 0 .6rem;color:#1f3864;font-size:1.15rem;font-weight:700;">${escapeHtml(p.razon_social || '-')}</h3>
                             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.4rem .8rem;color:#334155;">
-                                <div><strong style="color:#7a9a4a;">RUC:</strong> ${p.ruc || '-'}</div>
-                                <div><strong>Código:</strong> ${p.codigo_proveedor || '-'}</div>
+                                <div><strong style="color:#7a9a4a;">RUC:</strong> ${escapeHtml(p.ruc || '-')}</div>
+                                <div><strong>Código:</strong> ${escapeHtml(p.codigo_proveedor || '-')}</div>
                                 <div><strong>Habilitado:</strong> ${p.habilitado ? 'Sí' : 'No'}</div>
                                 <div><strong>Apto a contratar:</strong> ${p.apto_contratar ? 'Sí' : 'No'}</div>
-                                ${p.entidad_contratante ? `<div><strong>Entidad:</strong> ${p.entidad_contratante}</div>` : ''}
-                                ${p.monto ? `<div><strong>Monto:</strong> ${p.monto}</div>` : ''}
+                                ${p.entidad_contratante ? `<div><strong>Entidad:</strong> ${escapeHtml(p.entidad_contratante)}</div>` : ''}
+                                ${p.monto ? `<div><strong>Monto:</strong> ${escapeHtml(p.monto)}</div>` : ''}
                             </div>
-                            <button type="button" data-idx="${idx}" data-code="${p.codigo_proveedor || p.ruc}" onclick="toggleProv(this)" style="margin-top:.9rem;padding:.5rem 1.1rem;background:#92b459;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Ver más</button>
-                            <div id="prov-detail-${idx}" style="margin-top:.8rem;display:none;"></div>
-                        </div>
-                    `).join('');
+                            <div style="margin-top:.9rem;display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+                                <button type="button" data-idx="${Number(idx)}" data-code="${escapeHtml(code)}" onclick="toggleProv(this)" style="padding:.5rem 1.1rem;background:#92b459;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Ver más</button>
+                                <a href="${escapeHtml(portalUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1f3864;font-weight:600;text-decoration:none;">Ir al portal oficial OECE</a>
+                            </div>
+                            <div id="prov-detail-${Number(idx)}" style="margin-top:.8rem;display:none;"></div>
+                        </div>`;
+                    }).join('');
                     return;
                 }
                 const p = d.proveedor || {};
                 const s = d.sunat || {};
                 const a = d.antecedentes || {};
                 const c = d.conformacion || {};
+                const portalUrl = safeOecePortalUrl(p.ruc || p.codigo || d.cui);
                 res.innerHTML = `
                     <div style="background:#f9fdf5;padding:1.4rem;border-radius:10px;border:1px solid #eaf2e0;box-shadow:0 2px 6px rgba(146,180,89,.12);">
-                        <h3 style="margin:0 0 .8rem;color:#1f3864;font-size:1.3rem;font-weight:700;">${p.razon_social || '-'}</h3>
+                        <h3 style="margin:0 0 .8rem;color:#1f3864;font-size:1.3rem;font-weight:700;">${escapeHtml(p.razon_social || '-')}</h3>
                         <div style="display:grid;grid-template-columns:160px 1fr;gap:.35rem .8rem;max-width:720px;color:#334155;">
-                            <div style="font-weight:600;color:#7a9a4a;">RUC/CUI</div><div>${p.ruc || d.cui}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">RUC/CUI</div><div>${escapeHtml(p.ruc || d.cui)}</div>
                             <div style="font-weight:600;color:#7a9a4a;">Habilitado</div><div>${p.habilitado ? 'Sí' : 'No'}</div>
                             <div style="font-weight:600;color:#7a9a4a;">Apto a contratar</div><div>${p.apto_contratar ? 'Sí' : 'No'}</div>
-                            <div style="font-weight:600;color:#7a9a4a;">Emails</div><div>${(p.emails||[]).join(', ') || '-'}</div>
-                            <div style="font-weight:600;color:#7a9a4a;">Teléfonos</div><div>${(p.telefonos||[]).join(', ') || '-'}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Emails</div><div>${escapeHtml((p.emails||[]).join(', ') || '-')}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Teléfonos</div><div>${escapeHtml((p.telefonos||[]).join(', ') || '-')}</div>
                         </div>
                         <h4 style="margin:1.2rem 0 .5rem;color:#1f3864;font-size:1.05rem;">Datos SUNAT</h4>
                         <div style="display:grid;grid-template-columns:160px 1fr;gap:.35rem .8rem;max-width:720px;color:#334155;">
-                            <div style="font-weight:600;color:#7a9a4a;">Estado</div><div>${s.estado || '-'}</div>
-                            <div style="font-weight:600;color:#7a9a4a;">Condición</div><div>${s.condicion || '-'}</div>
-                            <div style="font-weight:600;color:#7a9a4a;">Tipo empresa</div><div>${s.tipo_empresa || '-'}</div>
-                            <div style="font-weight:600;color:#7a9a4a;">Ubicación</div><div>${[s.departamento,s.provincia,s.distrito].filter(Boolean).join(' / ') || '-'}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Estado</div><div>${escapeHtml(s.estado || '-')}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Condición</div><div>${escapeHtml(s.condicion || '-')}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Tipo empresa</div><div>${escapeHtml(s.tipo_empresa || '-')}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Ubicación</div><div>${escapeHtml([s.departamento,s.provincia,s.distrito].filter(Boolean).join(' / ') || '-')}</div>
                         </div>
                         <h4 style="margin:1.2rem 0 .5rem;color:#1f3864;font-size:1.05rem;">Antecedentes</h4>
                         <div style="display:grid;grid-template-columns:160px 1fr;gap:.35rem .8rem;max-width:720px;color:#334155;">
@@ -214,10 +238,13 @@
                         </div>
                         <h4 style="margin:1.2rem 0 .5rem;color:#1f3864;font-size:1.05rem;">Conformación</h4>
                         <div style="display:grid;grid-template-columns:160px 1fr;gap:.35rem .8rem;max-width:720px;color:#334155;">
-                            <div style="font-weight:600;color:#7a9a4a;">Código registro</div><div>${c.codigo_registro || '-'}</div>
+                            <div style="font-weight:600;color:#7a9a4a;">Código registro</div><div>${escapeHtml(c.codigo_registro || '-')}</div>
                             <div style="font-weight:600;color:#7a9a4a;">Socios</div><div>${(c.socios||[]).length}</div>
                             <div style="font-weight:600;color:#7a9a4a;">Representantes</div><div>${(c.representantes||[]).length}</div>
                             <div style="font-weight:600;color:#7a9a4a;">Órganos admin.</div><div>${(c.organos_administracion||[]).length}</div>
+                        </div>
+                        <div style="margin-top:1rem;">
+                            <a href="${escapeHtml(portalUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1f3864;font-weight:600;text-decoration:none;">Ir al portal oficial OECE</a>
                         </div>
                     </div>`;
             } catch(e){ msg.innerHTML = '<span style="color:#b00020;">Error de conexión.</span>'; }
@@ -232,6 +259,15 @@
         });
     })();
 
+    function escOece(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     async function toggleProv(btn) {
         const idx = btn.getAttribute('data-idx');
         const code = btn.getAttribute('data-code');
@@ -243,12 +279,12 @@
             return;
         }
         box.style.display = 'block';
-        box.innerHTML = 'Cargando...';
+        box.textContent = 'Cargando...';
         btn.textContent = 'Ver menos';
         try {
             const r = await fetch('/oece/proveedor/' + encodeURIComponent(code));
             const j = await r.json();
-            if (!j.success) { box.innerHTML = '<span style="color:#b00020;">' + (j.message || 'No encontrado') + '</span>'; return; }
+            if (!j.success) { box.innerHTML = '<span style="color:#b00020;">' + escOece(j.message || 'No encontrado') + '</span>'; return; }
             const d = j.data;
             const s = d.sunat || {};
             const a = d.antecedentes || {};
@@ -257,10 +293,10 @@
                 <div style="background:#fff;padding:.8rem;border-radius:6px;border:1px solid #eaf2e0;margin-top:.6rem;">
                     <h4 style="margin:0 0 .4rem;color:#1f3864;">Datos SUNAT</h4>
                     <div style="display:grid;grid-template-columns:140px 1fr;gap:.25rem .6rem;color:#334155;">
-                        <div style="font-weight:600;color:#7a9a4a;">Estado</div><div>${s.estado || '-'}</div>
-                        <div style="font-weight:600;color:#7a9a4a;">Condición</div><div>${s.condicion || '-'}</div>
-                        <div style="font-weight:600;color:#7a9a4a;">Tipo empresa</div><div>${s.tipo_empresa || '-'}</div>
-                        <div style="font-weight:600;color:#7a9a4a;">Ubicación</div><div>${[s.departamento,s.provincia,s.distrito].filter(Boolean).join(' / ') || '-'}</div>
+                        <div style="font-weight:600;color:#7a9a4a;">Estado</div><div>${escOece(s.estado || '-')}</div>
+                        <div style="font-weight:600;color:#7a9a4a;">Condición</div><div>${escOece(s.condicion || '-')}</div>
+                        <div style="font-weight:600;color:#7a9a4a;">Tipo empresa</div><div>${escOece(s.tipo_empresa || '-')}</div>
+                        <div style="font-weight:600;color:#7a9a4a;">Ubicación</div><div>${escOece([s.departamento,s.provincia,s.distrito].filter(Boolean).join(' / ') || '-')}</div>
                     </div>
                     <h4 style="margin:.8rem 0 .4rem;color:#1f3864;">Antecedentes</h4>
                     <div style="display:grid;grid-template-columns:140px 1fr;gap:.25rem .6rem;color:#334155;">
@@ -272,15 +308,14 @@
                     </div>
                     <h4 style="margin:.8rem 0 .4rem;color:#1f3864;">Conformación</h4>
                     <div style="display:grid;grid-template-columns:140px 1fr;gap:.25rem .6rem;color:#334155;">
-                        <div style="font-weight:600;color:#7a9a4a;">Código registro</div><div>${c.codigo_registro || '-'}</div>
+                        <div style="font-weight:600;color:#7a9a4a;">Código registro</div><div>${escOece(c.codigo_registro || '-')}</div>
                         <div style="font-weight:600;color:#7a9a4a;">Socios</div><div>${(c.socios||[]).length}</div>
                         <div style="font-weight:600;color:#7a9a4a;">Representantes</div><div>${(c.representantes||[]).length}</div>
                         <div style="font-weight:600;color:#7a9a4a;">Órganos admin.</div><div>${(c.organos_administracion||[]).length}</div>
                     </div>
                 </div>`;
-            const card = btn.parentElement;
+            const card = btn.parentElement.parentElement;
             card.appendChild(box);
-            card.appendChild(btn);
         } catch(e){ box.innerHTML = '<span style="color:#b00020;">Error de conexión.</span>'; }
     }
     </script>

@@ -27,10 +27,17 @@ Route::get('/contacto', [PageController::class, 'contact'])->name('contact');
 Route::post('/contacto', [PageController::class, 'processContact'])->name('contact.process');
 Route::get('/actividades', [PageController::class, 'actividades'])->name('actividades');
 
-// OECE - consulta de proveedor por CUI/identificador (endpoints aislados)
-Route::get('/oece', [OecePerfilProvController::class, 'form'])->name('oece.form');
-Route::get('/oece/proveedor', [OecePerfilProvController::class, 'consultar'])->name('oece.proveedor.consultar');
-Route::get('/oece/proveedor/{cui}', [OecePerfilProvController::class, 'show'])->name('oece.proveedor.show');
+// OECE - consulta de proveedor por CUI/identificador (endpoints protegidos y limitados)
+Route::get('/oece', [OecePerfilProvController::class, 'form'])
+    ->middleware('throttle:30,1')
+    ->name('oece.form');
+Route::get('/oece/proveedor', [OecePerfilProvController::class, 'consultar'])
+    ->middleware('throttle:30,1')
+    ->name('oece.proveedor.consultar');
+Route::get('/oece/proveedor/{cui}', [OecePerfilProvController::class, 'show'])
+    ->where('cui', '[A-Za-z0-9\-]{3,30}')
+    ->middleware('throttle:30,1')
+    ->name('oece.proveedor.show');
 
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');

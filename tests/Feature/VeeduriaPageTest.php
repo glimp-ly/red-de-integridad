@@ -29,7 +29,9 @@ test('la pagina veeduria carga correctamente, muestra portales oficiales y ocult
         ->assertDontSee('/api/proyectos/')
         ->assertDontSee('/api/infobras/')
         ->assertDontSee('/oece/proveedor/')
-        ->assertDontSee('GET /api/');
+        ->assertDontSee('GET /api/')
+        ->assertDontSee('veeduriaYear', false)
+        ->assertDontSee('veeduriaSource', false);
 
     Http::assertNothingSent();
 });

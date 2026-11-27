@@ -9,6 +9,8 @@ return [
     'ca_bundle' => env('GOBIERNO_CA_BUNDLE') ?: (is_file($defaultCaBundle) ? $defaultCaBundle : null),
     'consulta_amigable_url' => 'https://apps5.mineco.gob.pe/transparencia',
     'ssi_url' => 'https://ofi5.mef.gob.pe',
+    'datos_abiertos_url' => 'https://api.datosabiertos.mef.gob.pe/DatosAbiertos/v1/datastore_search',
+    'datos_abiertos_detalle_resource_id' => 'f9cc4ba0-931a-4b70-86c9-eacbd8c68596',
     'fuentes' => [
         'mef' => ['nombre' => 'MEF · Inversión (SSI)', 'url' => 'https://ofi5.mef.gob.pe/ssi/'],
         'seace' => ['nombre' => 'SEACE · Contrataciones', 'url' => 'https://prod2.seace.gob.pe/seacebus-uiwd-pub/buscadorPublico/buscadorPublico.xhtml'],

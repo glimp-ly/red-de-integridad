@@ -18,13 +18,16 @@ class ProyectoConsulta
 
     public function consultar(string $cui, array $opciones = []): array
     {
-        $year = (int) ($opciones['year'] ?? now()->format('Y'));
         $refresh = (bool) ($opciones['refresh'] ?? false);
         $source = (string) ($opciones['source'] ?? 'auto');
+        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh);
+        $year = $anioInfo['year'];
 
         $cacheKey = "proyecto:v3:{$cui}:{$year}:{$source}";
         if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
             $cached['desde_cache'] = true;
+            $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
+            $cached['anio_origen'] = $anioInfo['origen'];
 
             return $cached;
         }
@@ -197,9 +200,22 @@ class ProyectoConsulta
             $url = 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx';
             $rows = $this->client->json($respuestas['control']['value'] ?? null);
             $validRows = $this->lista($rows, ['NumeroInforme', 'Descripcion', 'FechaPublicacion']);
-            $normalizePdf = static fn ($raw) => is_string($raw) && $raw !== ''
-                ? preg_replace('/^http:\/\//i', 'https://', $raw)
-                : null;
+            $normalizePdf = static function ($raw): ?string {
+                if (! is_string($raw) || trim($raw) === '') {
+                    return null;
+                }
+                $candidate = preg_replace('/^http:\/\//i', 'https://', trim($raw));
+                if (! is_string($candidate) || filter_var($candidate, FILTER_VALIDATE_URL) === false) {
+                    return null;
+                }
+                $scheme = strtolower((string) parse_url($candidate, PHP_URL_SCHEME));
+                $host = strtolower((string) parse_url($candidate, PHP_URL_HOST));
+                if ($scheme !== 'https' || ($host !== 'gob.pe' && ! str_ends_with($host, '.gob.pe'))) {
+                    return null;
+                }
+
+                return $candidate;
+            };
 
             return [
                 'estado' => $validRows === [] ? 'sin_resultados' : 'por_verificar',
@@ -291,6 +307,8 @@ class ProyectoConsulta
         $result = [
             'cui' => $cui,
             'anio_fiscal' => $year,
+            'anio_detectado_automaticamente' => $anioInfo['automatico'],
+            'anio_origen' => $anioInfo['origen'],
             'consultado_en' => now()->toIso8601String(),
             'desde_cache' => false,
             'resultado' => $conDatos > 0 ? 'parcial' : 'sin_datos_confirmados',
@@ -309,13 +327,16 @@ class ProyectoConsulta
 
     public function consultarPresupuesto(string $cui, array $opciones = []): array
     {
-        $year = (int) ($opciones['year'] ?? now()->format('Y'));
         $refresh = (bool) ($opciones['refresh'] ?? false);
         $source = (string) ($opciones['source'] ?? 'auto');
+        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh);
+        $year = $anioInfo['year'];
 
         $cacheKey = "presupuesto:v3:{$cui}:{$year}:{$source}";
         if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
             $cached['desde_cache'] = true;
+            $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
+            $cached['anio_origen'] = $anioInfo['origen'];
 
             return $cached;
         }
@@ -364,6 +385,8 @@ class ProyectoConsulta
         $payload = [
             'cui' => $cui,
             'anio_fiscal' => $year,
+            'anio_detectado_automaticamente' => $anioInfo['automatico'],
+            'anio_origen' => $anioInfo['origen'],
             'consultado_en' => now()->toIso8601String(),
             'desde_cache' => false,
             'presupuesto' => $presupuesto,
@@ -376,6 +399,123 @@ class ProyectoConsulta
         );
 
         return $payload;
+    }
+
+    /**
+     * Determina el año fiscal a consultar. Si el cliente no lo envía, consulta el recurso
+     * DETALLE_INVERSIONES en Datos Abiertos del MEF para elegir el último año activo o devengado.
+     *
+     * @return array{year:int,automatico:bool,origen:string}
+     */
+    private function resolverAnioFiscal(string $cui, mixed $yearOption, bool $refresh): array
+    {
+        if ($yearOption !== null && $yearOption !== '') {
+            return [
+                'year' => (int) $yearOption,
+                'automatico' => false,
+                'origen' => 'parametro',
+            ];
+        }
+
+        $cacheKey = "proyecto:anio:v1:{$cui}";
+        if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
+            return $cached;
+        }
+
+        $fallbackYear = (int) now()->format('Y');
+        $resolvedYear = null;
+        $origen = 'anio_actual';
+
+        $url = (string) config('proyectos.datos_abiertos_url');
+        $resourceId = (string) config('proyectos.datos_abiertos_detalle_resource_id');
+
+        if ($url !== '' && $resourceId !== '') {
+            try {
+                $response = $this->client->request(true, [], 8)->get($url, [
+                    'resource_id' => $resourceId,
+                    'filters' => json_encode(['CODIGO_UNICO' => $cui]),
+                    'limit' => 1,
+                ]);
+
+                if ($response->successful()) {
+                    $json = $response->json();
+                    $row = is_array($json)
+                        ? ($json['records'][0] ?? $json['result']['records'][0] ?? null)
+                        : null;
+
+                    if (is_array($row)) {
+                        $anioProceso = $this->extraerAnioValido($row['ANIO_PROCESO'] ?? null);
+                        $tieneMovimientoActual = false;
+                        foreach ([
+                            'PIM_ANIO_ACTUAL',
+                            'PIA_ANIO_ACTUAL',
+                            'DEV_ANIO_ACTUAL',
+                            'CERTIF_ANIO_ACTUAL',
+                            'COMPROM_ANUAL_ANIO_ACTUAL',
+                        ] as $campo) {
+                            if (($this->numero($row[$campo] ?? null) ?? 0.0) > 0.0) {
+                                $tieneMovimientoActual = true;
+                                break;
+                            }
+                        }
+
+                        if ($anioProceso !== null && $tieneMovimientoActual) {
+                            $resolvedYear = $anioProceso;
+                            $origen = 'datos_abiertos_mef_activo';
+                        } elseif (($anioUltDev = $this->extraerAnioValido($row['ULTIMO_DEVENGADO'] ?? null)) !== null) {
+                            $resolvedYear = $anioUltDev;
+                            $origen = 'datos_abiertos_mef_ultimo_devengado';
+                        } else {
+                            foreach ([
+                                $anioProceso,
+                                $this->extraerAnioValido($row['PRIMER_DEVENGADO'] ?? null),
+                                $this->extraerAnioValido($row['FECHA_VIABILIDAD'] ?? null),
+                                $this->extraerAnioValido($row['FECHA_REGISTRO'] ?? null),
+                            ] as $candidato) {
+                                if ($candidato !== null) {
+                                    $resolvedYear = $candidato;
+                                    $origen = 'datos_abiertos_mef_registro';
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        $result = [
+            'year' => $resolvedYear ?? $fallbackYear,
+            'automatico' => true,
+            'origen' => $origen,
+        ];
+
+        Cache::put(
+            $cacheKey,
+            $result,
+            $resolvedYear !== null ? (int) config('proyectos.cache_segundos', 900) : 60
+        );
+
+        return $result;
+    }
+
+    private function extraerAnioValido(mixed $valor): ?int
+    {
+        if ($valor === null) {
+            return null;
+        }
+
+        $raw = trim((string) $valor);
+        if (preg_match('/^(19\d{2}|20\d{2})/', $raw, $m) !== 1) {
+            return null;
+        }
+
+        $year = (int) $m[1];
+        $maxYear = (int) now()->format('Y') + 1;
+
+        return ($year >= 1999 && $year <= $maxYear) ? $year : null;
     }
 
     private function resolverPresupuesto(
@@ -427,7 +567,7 @@ class ProyectoConsulta
                 return array_replace($base, [
                     'estado' => $caError->getCode() === 403 ? 'bloqueado' : 'no_disponible',
                     'consulta_url' => $caResultado['consulta_url'] ?? null,
-                    'mensaje' => 'Consulta Amigable no respondió: '.$caError->getMessage(),
+                    'mensaje' => 'Consulta Amigable no respondió dentro del plazo esperado.',
                 ]);
             }
 

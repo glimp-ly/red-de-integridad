@@ -59,7 +59,7 @@
 
 .veeduria-form-grid {
     display: grid;
-    grid-template-columns: minmax(190px, 1.3fr) 115px 250px auto;
+    grid-template-columns: minmax(220px, 1fr) auto;
     gap: 12px;
     align-items: end;
 }

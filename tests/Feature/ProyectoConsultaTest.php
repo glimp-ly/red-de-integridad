@@ -350,3 +350,94 @@ test('oece usa tarjetas como respaldo si ficha falla y omite ficha directa para 
 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/ficha/2069706'));
 });
+
+test('detecta el año automáticamente desde ULTIMO_DEVENGADO en Datos Abiertos cuando no hay ejecución en el año actual', function () {
+    Http::fake([
+        '*datastore_search*' => Http::response([
+            'sucess' => 'true',
+            'records' => [[
+                'CODIGO_UNICO' => '2094320',
+                'ANIO_PROCESO' => '2026',
+                'PIM_ANIO_ACTUAL' => '0',
+                'PIA_ANIO_ACTUAL' => '0',
+                'DEV_ANIO_ACTUAL' => '0.0',
+                'CERTIF_ANIO_ACTUAL' => '',
+                'COMPROM_ANUAL_ANIO_ACTUAL' => '',
+                'ULTIMO_DEVENGADO' => '201703',
+            ]],
+        ]),
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::response([[
+            'CODIGO_UNICO' => 2094320,
+            'NOMBRE_INVERSION' => 'MEJORAMIENTO DEMO',
+            'ESTADO' => 'ACTIVO',
+            'COSTO_ACTUALIZADO' => 500000,
+            'DEV_ACUMULADO' => 400000,
+        ]]),
+        '*traeDevengSSI' => Http::response([[
+            'CODIGO_UNICO' => 2094320,
+            'MTO_PIM' => 100000,
+            'DEV_ANIO1' => 95000,
+            'MTO_DEVEN' => 400000,
+            'PER_ULT_DEVENG' => '201703',
+        ]]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2094320')->assertOk()
+        ->assertJsonPath('anio_fiscal', 2017)
+        ->assertJsonPath('anio_detectado_automaticamente', true)
+        ->assertJsonPath('anio_origen', 'datos_abiertos_mef_ultimo_devengado')
+        ->assertJsonPath('fuentes.presupuesto.anio_fiscal', 2017);
+});
+
+test('detecta ANIO_PROCESO automáticamente desde Datos Abiertos cuando existe PIM o devengado en el año en curso', function () {
+    Http::fake([
+        '*datastore_search*' => Http::response([
+            'sucess' => 'true',
+            'records' => [[
+                'CODIGO_UNICO' => '2234270',
+                'ANIO_PROCESO' => '2026',
+                'PIM_ANIO_ACTUAL' => '15200',
+                'PIA_ANIO_ACTUAL' => '0.0',
+                'DEV_ANIO_ACTUAL' => '0.0',
+                'ULTIMO_DEVENGADO' => '202510',
+            ]],
+        ]),
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::response([]),
+        '*traeDevengSSI' => Http::response([]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2234270')->assertOk()
+        ->assertJsonPath('anio_fiscal', 2026)
+        ->assertJsonPath('anio_detectado_automaticamente', true)
+        ->assertJsonPath('anio_origen', 'datos_abiertos_mef_activo');
+});
+
+test('usa el año actual como respaldo si Datos Abiertos del MEF falla al detectar el año', function () {
+    $currentYear = (int) now()->format('Y');
+
+    Http::fake([
+        '*datastore_search*' => Http::response('Server Error', 500),
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::response([]),
+        '*traeDevengSSI' => Http::response([]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2000029')->assertOk()
+        ->assertJsonPath('anio_fiscal', $currentYear)
+        ->assertJsonPath('anio_detectado_automaticamente', true)
+        ->assertJsonPath('anio_origen', 'anio_actual');
+});

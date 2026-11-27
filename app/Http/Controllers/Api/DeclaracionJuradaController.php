@@ -15,7 +15,7 @@ class DeclaracionJuradaController extends Controller
         $validated = $request->validate([
             'entidad' => ['sometimes', 'string', Rule::in(config('declaraciones.entidades'))],
             'anio' => ['sometimes', 'integer', 'between:2018,2100'],
-            'pagina' => ['sometimes', 'integer', 'min:1'],
+            'pagina' => ['sometimes', 'integer', 'min:1', 'max:5000'],
             'q' => ['sometimes', 'string', 'max:120'],
         ]);
 
@@ -29,7 +29,11 @@ class DeclaracionJuradaController extends Controller
                 ->where('fecha_presentacion', '<', sprintf('%04d-01-01', $anio + 1));
         }
 
-        $terminos = preg_split('/\s+/u', $validated['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY);
+        $terminos = array_slice(
+            preg_split('/\s+/u', $validated['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [],
+            0,
+            8
+        );
         foreach ($terminos as $termino) {
             $patron = '%'.strtr($termino, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
             $query->where(function ($busqueda) use ($patron) {

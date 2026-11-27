@@ -272,8 +272,7 @@ class InfobrasScraperService
                 'http_code' => 500,
                 'total' => 0,
                 'data' => [],
-                'message' => 'Error inesperado durante la consulta HTTP: ' . $e->getMessage(),
-                'error_detail' => $e->getMessage(),
+                'message' => 'No se pudo completar la consulta a INFOBRAS en este momento.',
             ];
         }
     }
@@ -302,11 +301,16 @@ class InfobrasScraperService
             CURLOPT_MAXREDIRS => 5,
             CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
             CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_SSL_VERIFYPEER => false, // Desactivar verificación SSL para evitar errores con certificados estatales
-            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => $this->userAgent, // User-Agent real de navegador web moderno
             CURLOPT_ENCODING => 'gzip, deflate',
         ];
+
+        $caBundle = config('proyectos.ca_bundle');
+        if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
+            $opciones[CURLOPT_CAINFO] = $caBundle;
+        }
 
         if ($metodo === 'GET') {
             $urlConQuery = $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($params);
@@ -369,9 +373,8 @@ class InfobrasScraperService
                 'total' => 0,
                 'data' => [],
                 'message' => $esTimeout
-                    ? "Tiempo de espera agotado al consultar el portal de Infobras (timeout {$this->timeout}s)."
-                    : "Error de red al conectar con Infobras: {$httpResponse['curl_error']}",
-                'error_detail' => $httpResponse['curl_error'],
+                    ? 'Tiempo de espera agotado al consultar el portal oficial de INFOBRAS.'
+                    : 'No se pudo establecer conexión segura con el portal oficial de INFOBRAS.',
             ];
         }
 
@@ -405,15 +408,16 @@ class InfobrasScraperService
 
         // 4. Manejo de error de servidor interno de Contraloría (500)
         if ($status >= 500) {
-            $this->logError("Error 5xx del servidor de Infobras para CUI {$cui}. Código HTTP: {$status}");
+            $this->logError("Error 5xx del servidor de Infobras para CUI {$cui}. Código HTTP: {$status}", [
+                'preview' => substr($rawBody, 0, 200),
+            ]);
             return [
                 'cui' => $cui,
                 'status' => 'error',
                 'http_code' => $status,
                 'total' => 0,
                 'data' => [],
-                'message' => "El servidor de Infobras respondió con un error interno (HTTP {$status}). Base de datos en mantenimiento o caída.",
-                'error_detail' => substr($rawBody, 0, 300),
+                'message' => "El servidor oficial de INFOBRAS respondió con error (HTTP {$status}).",
             ];
         }
 

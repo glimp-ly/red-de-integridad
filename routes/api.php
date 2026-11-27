@@ -15,16 +15,25 @@ Route::get('/proyectos/{cui}/presupuesto', [ProyectoController::class, 'presupue
 
 Route::prefix('infobras')->name('api.infobras.')->group(function () {
     // Consulta individual por CUI vía GET: /api/infobras/cui/{cui}
-    Route::get('/cui/{cui}', [InfobrasApiController::class, 'consultar'])->name('cui');
+    Route::get('/cui/{cui}', [InfobrasApiController::class, 'consultar'])
+        ->where('cui', '[1-9][0-9]{4,10}')
+        ->middleware('throttle:30,1')
+        ->name('cui');
 
     // Consulta individual vía POST: /api/infobras/consultar {"cui": "2314930"}
-    Route::post('/consultar', [InfobrasApiController::class, 'consultar'])->name('consultar');
+    Route::post('/consultar', [InfobrasApiController::class, 'consultar'])
+        ->middleware('throttle:30,1')
+        ->name('consultar');
 
     // Consulta por lote de CUIs vía POST: /api/infobras/consultar-lote {"cuis": [...]}
-    Route::post('/consultar-lote', [InfobrasApiController::class, 'consultarLote'])->name('consultar-lote');
+    Route::post('/consultar-lote', [InfobrasApiController::class, 'consultarLote'])
+        ->middleware('throttle:5,1')
+        ->name('consultar-lote');
 
     // Diagnóstico de salud y latencia del servicio de Contraloría: /api/infobras/estado
-    Route::get('/estado', [InfobrasApiController::class, 'estadoServicio'])->name('estado');
+    Route::get('/estado', [InfobrasApiController::class, 'estadoServicio'])
+        ->middleware('throttle:10,1')
+        ->name('estado');
 });
 
 Route::get('/declaraciones', [DeclaracionJuradaController::class, 'index'])

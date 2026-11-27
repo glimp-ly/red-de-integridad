@@ -46,27 +46,6 @@
                         >
                     </div>
 
-                    <div class="veeduria-field">
-                        <label for="veeduriaYear">Año fiscal</label>
-                        <input
-                            id="veeduriaYear"
-                            name="year"
-                            type="number"
-                            min="1999"
-                            max="{{ (int) now()->format('Y') + 1 }}"
-                            value="{{ now()->format('Y') }}"
-                        >
-                    </div>
-
-                    <div class="veeduria-field">
-                        <label for="veeduriaSource">Origen presupuestal</label>
-                        <select id="veeduriaSource" name="source">
-                            <option value="auto">Automático (Consulta Amigable → MEF SSI)</option>
-                            <option value="consulta_amigable">Solo Consulta Amigable</option>
-                            <option value="mef">Solo MEF SSI</option>
-                        </select>
-                    </div>
-
                     <div class="veeduria-submit-wrap">
                         <button id="veeduriaSubmitBtn" type="submit" class="veeduria-submit-btn">
                             <i class="fas fa-search" aria-hidden="true"></i> Consultar CUI
@@ -79,7 +58,7 @@
                         <input id="veeduriaRefresh" type="checkbox">
                         <span>Forzar actualización en vivo (omitir caché)</span>
                     </label>
-                    <span class="veeduria-hint">CUI de 7 dígitos, sin espacios ni letras.</span>
+                    <span class="veeduria-hint">CUI de 7 dígitos, sin espacios ni letras. El año fiscal se detecta automáticamente.</span>
                 </div>
             </form>
         </section>
