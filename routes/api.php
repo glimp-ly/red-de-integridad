@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DeclaracionJuradaController;
 use App\Http\Controllers\Api\InfobrasApiController;
 use App\Http\Controllers\Api\ProyectoController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\ContraloriaController;
 
 Route::get('/proyectos/{cui}', [ProyectoController::class, 'show'])
     ->middleware('throttle:30,1');
@@ -39,3 +40,8 @@ Route::prefix('infobras')->name('api.infobras.')->group(function () {
 Route::get('/declaraciones', [DeclaracionJuradaController::class, 'index'])
     ->name('api.declaraciones')
     ->middleware('throttle:60,1');
+
+// Informes de control de la Contraloría (BuscadorCGR) por CUI, solo con coincidencia exacta.
+Route::get('/contraloria/obras/{cui}/informes', [ContraloriaController::class, 'informes'])
+    ->middleware('throttle:30,1')
+    ->name('api.contraloria.informes');
