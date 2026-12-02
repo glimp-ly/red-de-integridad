@@ -36,3 +36,6 @@ Thumbs.db
 graphify-out/
 __pycache__/
 *.py[cod]
+
+# Documentos PDF de referencia (pesados, no versionar)
+/documentos/

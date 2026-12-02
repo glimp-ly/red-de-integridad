@@ -211,6 +211,8 @@ function updateFilterCounts() {
 }
 
 /* ===== Cards + Modal ===== */
+let lastFocusedElement = null;
+
 function initStandardCards() {
   const standardCards = document.querySelectorAll(".standard-card");
 
@@ -220,6 +222,13 @@ function initStandardCards() {
     card.addEventListener("click", function (e) {
       if (e.target.closest("a") || e.target.closest("button")) return;
       openStandardModal(this);
+    });
+
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openStandardModal(this);
+      }
     });
 
     card.addEventListener("mouseenter", function () {
@@ -254,9 +263,9 @@ function renderModalFromData(modalContentNew, item) {
   // Header
   modalContentNew.querySelector(".modal-number-new").textContent = item.id;
 
-  // Usar el nombre de la imagen como título
+  // Usar el nombre oficial del estándar
   const imageTitle = NOMBRES_ESTANDARES[item.id];
-  modalContentNew.querySelector(".modal-title-new").innerHTML =
+  modalContentNew.querySelector(".modal-title-new").textContent =
     imageTitle || item.titulo_corto;
 
   // Estándar y Riesgo
@@ -272,31 +281,39 @@ function renderModalFromData(modalContentNew, item) {
   // Indicadores
   const indicadoresList = modalContentNew.querySelector(".indicadores-list");
   if (indicadoresList) {
-    indicadoresList.innerHTML = item.indicadores
-      .map((txt) => `<p>${txt}</p>`)
-      .join("");
+    indicadoresList.replaceChildren(
+      ...item.indicadores.map((txt) => {
+        const p = document.createElement("p");
+        p.textContent = txt;
+        return p;
+      })
+    );
   }
 
   // Globo/condición
   const bubble = document.getElementById("bubbleBox");
   if (bubble) {
-    bubble.innerHTML = item.condicion;
+    bubble.textContent = item.condicion;
     bubble.className = "speech-bubble";
   }
 
   // Medios de verificación
   const verGrid = modalContentNew.querySelector(".verificacion-grid");
   if (verGrid) {
-    verGrid.innerHTML = item.medios_verificacion
-      .map(
-        (txt, i) => `
-      <div class="verificacion-item-new">
-        <span class="verificacion-number-new">${i + 1}</span>
-        <p class="verificacion-text-new">${txt}</p>
-      </div>
-    `
-      )
-      .join("");
+    verGrid.replaceChildren(
+      ...item.medios_verificacion.map((txt, i) => {
+        const wrap = document.createElement("div");
+        wrap.className = "verificacion-item-new";
+        const num = document.createElement("span");
+        num.className = "verificacion-number-new";
+        num.textContent = String(i + 1);
+        const p = document.createElement("p");
+        p.className = "verificacion-text-new";
+        p.textContent = txt;
+        wrap.append(num, p);
+        return wrap;
+      })
+    );
   }
 }
 
@@ -306,6 +323,7 @@ async function openStandardModal(card) {
   const modalContentNew = document.getElementById("modalContentNew");
   if (!modalContainer || !modalContentNew) return;
 
+  lastFocusedElement = document.activeElement;
   const id = Number(card.getAttribute("data-standard"));
 
   try {
@@ -342,6 +360,7 @@ async function openStandardModal(card) {
 
     modalContainer.classList.add("active");
     document.body.style.overflow = "hidden";
+    document.getElementById("modalClose")?.focus();
   } catch (err) {
     console.error("Error al abrir modal:", err);
   }
@@ -352,6 +371,9 @@ function closeModal() {
   if (modalContainer) {
     modalContainer.classList.remove("active");
     document.body.style.overflow = "";
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
+      lastFocusedElement.focus();
+    }
   }
 }
 

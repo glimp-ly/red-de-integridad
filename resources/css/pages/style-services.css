@@ -1874,3 +1874,154 @@
     font-size: 0.9rem;
   }
 }
+
+/* Sección complementaria: 8 Estándares con Enfoque de Accesibilidad */
+.accessibility-guide-section {
+  max-width: 1320px;
+  margin: 48px auto 64px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(23, 55, 94, 0.06);
+}
+
+.acc-guide-header {
+  margin-bottom: 22px;
+}
+
+.acc-guide-kicker {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #5a7a2f;
+  margin-bottom: 6px;
+}
+
+.acc-guide-header h2 {
+  font-size: 1.7rem;
+  color: #1e293b;
+  margin: 0 0 8px;
+}
+
+.acc-guide-header p {
+  color: #475569;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.acc-standards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.acc-standard-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #7a9a4a;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.acc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.acc-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #7a9a4a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acc-phase-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eaf2e0;
+  color: #496524;
+}
+
+.acc-standard-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #1e293b;
+  line-height: 1.35;
+}
+
+.acc-legal,
+.acc-criterio {
+  margin: 0;
+  font-size: 0.87rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.acc-eval {
+  margin-top: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1f3864;
+}
+
+.acc-bottom-row {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dji-officials-details {
+  flex: 1 1 520px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.dji-officials-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: #1e293b;
+}
+
+.dji-officials-list {
+  margin: 12px 0 4px;
+  padding-left: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 5px 18px;
+  font-size: 0.87rem;
+  color: #334155;
+}
+
+.acc-veeduria-cta {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .accessibility-guide-section {
+    margin: 32px 14px 48px;
+    padding: 18px;
+  }
+}

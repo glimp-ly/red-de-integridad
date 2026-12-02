@@ -748,6 +748,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const detailNodes = [];
+        detailNodes.push(
+            el(
+                'p',
+                'Estándar 3 (Ley N.° 31227): cruza estas DJI de los 14 cargos clave vinculados a contrataciones públicas con los socios, accionistas, representantes y órganos de administración del contratista en su Ficha Única de OECE.',
+                'veeduria-note'
+            )
+        );
         if (djiItems.length > 3 || data?.fuente?.actualizado_al) {
             if (djiItems.length > 0) {
                 detailNodes.push(
@@ -824,6 +831,191 @@ document.addEventListener('DOMContentLoaded', () => {
         if (morePanel) body.append(morePanel);
     }
 
+    function renderFranjaEstandares(cui, proyectosData, infobrasData, oeceData, djiTotal) {
+        const body = setFranjaState('estandares', 'Matriz lista', 'ok');
+        body.replaceChildren();
+
+        const tieneMef = (proyectosData?.fuentes?.mef?.datos || []).length > 0 || proyectosData?.fuentes?.presupuesto?.estado === 'ok';
+        const contratos = proyectosData?.fuentes?.seace?.datos || [];
+        const informes = proyectosData?.fuentes?.control?.datos || [];
+        const obras = infobrasData?.data || [];
+        const tieneOece = Boolean(oeceData?.success && oeceData?.data);
+
+        const matrizBase = [
+            {
+                id: 'E1',
+                estandar: 'ETO con calidad, eficiencia y accesibilidad',
+                fase: 'Actos preparatorios',
+                a120: true,
+                evidencia: tieneMef
+                    ? 'Registro SSI-MEF disponible; verificar interferencias, terreno y Norma A.120 en ETO.'
+                    : 'Sin datos SSI-MEF confirmados; validar ETO vía SEACE o SAIP.',
+                estadoInicial: tieneMef ? 'SI-PARCIAL' : 'PENDIENTE',
+            },
+            {
+                id: 'E2',
+                estandar: 'Publicación oportuna y completa de convocatoria',
+                fase: 'Selección',
+                a120: true,
+                evidencia: contratos.length > 0
+                    ? `${contratos.length} contrato(s) en SEACE; revisar ETO completo, oficios OECE y bases con Norma A.120.`
+                    : 'Verificar publicación completa del ETO y bases en SEACE.',
+                estadoInicial: contratos.length > 0 ? 'SI-PARCIAL' : 'PENDIENTE',
+            },
+            {
+                id: 'E3',
+                estandar: 'Pluralidad de propuestas en procedimiento',
+                fase: 'Selección',
+                a120: false,
+                evidencia: 'Confirmar en SEACE que existan ≥ 2 propuestas válidas en el acta de evaluación.',
+                estadoInicial: 'PENDIENTE',
+            },
+            {
+                id: 'E4',
+                estandar: 'Suscripción de contrato, fianza SBS y JPRD',
+                fase: 'Ejecución contractual',
+                a120: false,
+                evidencia: contratos.length > 0 || tieneOece
+                    ? 'Contrato/proveedor identificado; validar fianza en SBS y cláusula JPRD en SEACE.'
+                    : 'Verificar publicación de contrato (≤ 10 días), entidad emisora SBS y cláusula JPRD.',
+                estadoInicial: contratos.length > 0 ? 'SI-PARCIAL' : 'PENDIENTE',
+            },
+            {
+                id: 'E5',
+                estandar: 'Supervisión permanente, cuaderno de obra y ruta PCD',
+                fase: 'Ejecución contractual',
+                a120: true,
+                evidencia: obras.length > 0
+                    ? `INFOBRAS registra ${obras.length} obra(s); verificar Cuaderno OECE, materiales y ruta accesible provisional.`
+                    : 'Verificar supervisor vigente, Cuaderno de Obra OECE y ruta provisional accesible en campo.',
+                estadoInicial: obras.length > 0 ? 'SI-PARCIAL' : 'PENDIENTE',
+            },
+            {
+                id: 'E6',
+                estandar: 'Adicionales y ampliaciones justificadas en plazo',
+                fase: 'Ejecución contractual',
+                a120: false,
+                evidencia: informes.length > 0
+                    ? `${informes.length} informe(s) CGR vinculado(s); revisar notificaciones (10/12 días hábiles).`
+                    : 'Sin alertas indexadas por CUI en CGR; verificar resoluciones de adicionales/ampliaciones.',
+                estadoInicial: 'PENDIENTE',
+            },
+            {
+                id: 'E7',
+                estandar: 'Corrección de situaciones adversas de la CGR',
+                fase: 'Ejecución contractual',
+                a120: false,
+                evidencia: informes.length > 0
+                    ? `Revisar ${informes.length} informe(s) CGR en Franja 01 y respuesta en ≤ 90 días (Directiva 013-2022).`
+                    : 'Buscador CGR sin informes para este CUI; confirmar en portal oficial CGR.',
+                estadoInicial: informes.length === 0 ? 'SI-PARCIAL' : 'PENDIENTE',
+            },
+            {
+                id: 'E8',
+                estandar: 'Recepción de obra conforme al ETO y con veeduría',
+                fase: 'Ejecución contractual',
+                a120: true,
+                evidencia: obras.length > 0 && String(obras[0]?.estado || '').toUpperCase().includes('FINAL')
+                    ? 'Obra figura finalizada en INFOBRAS; validar comité (20 días), acta y firma de veedor.'
+                    : 'Verificar instalación del comité de recepción (≤ 20 días hábiles) y accesibilidad final A.120.',
+                estadoInicial: 'PENDIENTE',
+            },
+        ];
+
+        const evalValues = matrizBase.map((m) => m.estadoInicial);
+        const metricsWrap = el('div');
+
+        function refreshMetrics() {
+            const totalCumplidos = evalValues.filter((v) => v === 'SI-TOTAL').length;
+            const totalParciales = evalValues.filter((v) => v === 'SI-PARCIAL').length;
+            const totalNo = evalValues.filter((v) => v === 'NO').length;
+            const scorePct = Math.round(((totalCumplidos + totalParciales * 0.5) / evalValues.length) * 100);
+
+            metricsWrap.replaceChildren(
+                buildSummaryMetrics([
+                    ['SI-TOTAL', `${totalCumplidos} / ${evalValues.length}`],
+                    ['SI-PARCIAL', totalParciales],
+                    ['NO cumple', totalNo],
+                    ['Cumplimiento estimado', `${scorePct}%`],
+                ])
+            );
+
+            const badge = document.getElementById('status-franja-estandares');
+            if (badge) {
+                badge.textContent = `${scorePct}% evaluado`;
+                badge.className = `veeduria-badge ${scorePct >= 70 ? 'badge-ok' : 'badge-warn'}`;
+            }
+        }
+
+        refreshMetrics();
+        body.append(metricsWrap);
+
+        const djiCrossNote = djiTotal !== null
+            ? `Cruce Estándar 3 (DJI/OECE): ${djiTotal} declaración(es) locales encontradas para la entidad ejecutora; revisar posibles vínculos con socios del contratista.`
+            : 'Cruce Estándar 3 (DJI/OECE): verificar en el buscador DJI de Contraloría contra la ficha OECE del contratista.';
+        body.append(el('p', `${djiCrossNote} Despliega "Ver más" para registrar tu evaluación de campo virtual/presencial para el CUI ${cui}.`, 'veeduria-meta'));
+
+        const tableWrap = el('div', null, 'veeduria-table-wrap');
+        const table = el('table', null, 'veeduria-table');
+        const thead = el('thead');
+        const headRow = el('tr');
+        for (const col of ['Estándar', 'Fase', 'Evidencia digital / Verificación', 'Estado veeduría']) {
+            headRow.append(el('th', col));
+        }
+        thead.append(headRow);
+        table.append(thead);
+
+        const tbody = el('tbody');
+        matrizBase.forEach((item, idx) => {
+            const tr = el('tr');
+            const tdName = el('td');
+            const strong = el('strong', `${item.id}. ${item.estandar}`);
+            tdName.append(strong);
+            if (item.a120) {
+                tdName.append(el('span', 'Norma A.120 PCD', 'veeduria-a120-tag'));
+            }
+
+            const tdFase = el('td', item.fase);
+            const tdEv = el('td', item.evidencia);
+
+            const tdEval = el('td');
+            const select = el('select', null, 'veeduria-eval-select');
+            select.setAttribute('aria-label', `Evaluación ${item.id}: ${item.estandar}`);
+            for (const [optVal, optLabel] of [
+                ['PENDIENTE', 'Por verificar'],
+                ['SI-TOTAL', 'SI-TOTAL'],
+                ['SI-PARCIAL', 'SI-PARCIAL'],
+                ['NO', 'NO'],
+            ]) {
+                const opt = el('option', optLabel);
+                opt.value = optVal;
+                if (optVal === evalValues[idx]) opt.selected = true;
+                select.append(opt);
+            }
+            select.addEventListener('change', () => {
+                evalValues[idx] = select.value;
+                refreshMetrics();
+            });
+            tdEval.append(select);
+
+            tr.append(tdName, tdFase, tdEv, tdEval);
+            tbody.append(tr);
+        });
+        table.append(tbody);
+        tableWrap.append(table);
+
+        const { actionsBar, morePanel } = buildExpandableSection(
+            'estandares',
+            [tableWrap],
+            [
+                extLink('Consultar guía completa en ¿Qué hacemos?', '/que-hacemos'),
+                extLink('Verificar cartas fianza en SBS', 'https://www.sbs.gob.pe/sistema-financiero/relacion-de-empresas-que-se-encuentran-autorizadas-a-emitir-cartas-fianza'),
+            ]
+        );
+        body.append(actionsBar);
+        if (morePanel) body.append(morePanel);
+    }
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const cui = cuiInput.value.trim();
@@ -850,11 +1042,14 @@ document.addEventListener('DOMContentLoaded', () => {
         setFranjaState('infobras', 'Consultando...', 'loading', 'Consultando fichas de obra en INFOBRAS...');
         setFranjaState('oece', 'En espera...', 'loading', 'Esperando identificación del proveedor contratado...');
         setFranjaState('declaraciones', 'En espera...', 'loading', 'Esperando entidad ejecutora para revisar declaraciones...');
+        setFranjaState('estandares', 'En espera...', 'loading', 'Esperando consolidación de fuentes para evaluar estándares...');
 
         const params = new URLSearchParams({ refresh });
 
         let proyectosData = null;
         let infobrasData = null;
+        let oeceData = null;
+        let djiTotal = null;
 
         const taskProyectos = (async () => {
             try {
@@ -965,6 +1160,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     `/oece/proveedor/${encodeURIComponent(oeceId)}`,
                     40000
                 );
+                oeceData = { ok: res.ok, ...data };
                 renderFranjaOece(res, data, oeceId, fallbackProveedores);
             } catch (err) {
                 const msg = err.name === 'AbortError'
@@ -1019,6 +1215,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
+                djiTotal = data?.paginacion?.total ?? (Array.isArray(data?.datos) ? data.datos.length : 0);
                 renderFranjaDeclaraciones(data, matchedEntidad, rawEntidad, anioUsado);
             } catch (err) {
                 const b = setFranjaState('declaraciones', 'Error', 'err');
@@ -1027,6 +1224,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })();
 
         await Promise.allSettled([taskOece, taskDeclaraciones, taskMefApi]);
+        renderFranjaEstandares(cui, proyectosData, infobrasData, oeceData, djiTotal);
 
         setStatus(`Consulta completada para el CUI ${cui}. Usa "Ver más" en cada franja para revisar el detalle completo.`, 'success');
         history.replaceState(

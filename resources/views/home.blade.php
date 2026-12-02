@@ -25,8 +25,8 @@
             <div class="hero-content">
                 <h1 class="hero-title">Un esfuerzo multiactor para la transparencia en las obras públicas</h1>
                 <p class="hero-subtitle">Espacio de colaboración de organizaciones sociales, públicas y privadas
-                    comprometidas con la transparencia, el gobierno abierto y la rendición de cuentas en obras
-                    públicos en Lambayeque.</p>
+                    comprometidas con la transparencia, el gobierno abierto y la rendición de cuentas en
+                    obras públicas en Lambayeque.</p>
                 <div class="hero-buttons">
                     <a href="#impacto" class="btn btn-hero-primary">Conoce Nuestro Impacto</a>
                     <a href="#metodologia" class="btn btn-secondary">Metodología: Estándares de Integridad</a>

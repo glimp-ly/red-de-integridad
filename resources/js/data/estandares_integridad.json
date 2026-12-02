@@ -9,12 +9,10 @@
       "1.2 El porcentaje que aporta la inversión pública al cierre de brechas en un sector priorizado es mayor a 0 %."
     ],
     "medios_verificacion": [
-      "• Registro de proyecto de inversión (Formato N° 12-A)",
-      "• Indicador de brecha (Formato N° F4-A)",
-      "• Seguimiento de cierre de brechas (Formato N°  F12-A)",
-      "• Ver: Directiva N° 001-2019-EF/63.01",
-      "Solicitud de Acceso a Información Pública (SAIP)",
-      "Revisión del Sistema de Seguimiento de Inversión Pública (SSI-MEF)"
+      "Registro de proyecto de inversión (Formato N° 7-A) en el SSI-MEF.",
+      "Indicador de brecha y seguimiento en el Banco de Inversiones (Directiva N° 001-2019-EF/63.01).",
+      "Solicitud de Acceso a la Información Pública (SAIP).",
+      "Revisión del Sistema de Seguimiento de Inversiones (SSI-MEF)."
     ],
     "condicion": "Si se cumplen estos verificadores / indicadores, ¡ya cumplimos el ESTÁNDAR 1!"
   },
@@ -44,8 +42,9 @@
       "La entidad y sociedad civil verifican este indicador mediante el cruce de las declaraciones juradas presentadas por los funcionarios indicados en la lista con el ganador de la buena pro y/o contratista."
     ],
     "medios_verificacion": [
-      "Lista de funcionarios vinculados a las contrataciones públicas. Se adjunta la lista al final de la guía.",
-      "Plataforma de la Contraloría General de la República: Sistema de Declaraciones Juradas para la Gestión de Conflicto de Intereses."
+      "Lista de 14 funcionarios vinculados a las contrataciones públicas (Gobernador, Vicegobernador, Gerente General, Consejeros, Área Usuaria, Administración, Logística, Contabilidad, Presupuesto, Comité de Selección, Planeamiento, Asesoría Jurídica, RR.HH. y OPMI).",
+      "Buscador de Declaraciones Juradas de Intereses (DJI) de la Contraloría General de la República.",
+      "Ficha Única del Proveedor del OECE/OSCE (socios accionistas, representantes y órganos de administración)."
     ],
     "condicion": "Si se cumplen estos verificadores / indicadores, ¡ya cumplimos el ESTÁNDAR 3! Si solo se cumple con el indicador 3.1, se cumple parcialmente. (Ver lista en la última página)"
   },
@@ -206,13 +205,13 @@
     "indicadores": [
       "13.1 La entidad devenga más del 70 % de la Programación Financiera Actualizada según el Sistema de Seguimiento de Inversiones (SSI) dentro del mes programado.",
       "13.2 El contratista no suspende la ejecución de la obra debido a falta de pago atribuible a la entidad.",
-      "13.3 La entidad cuenta con un lineamiento para realizar el procedimiento de valorizaciones y pagos aplicable a obras públicas."
+      "13.3 La entidad actualiza la Plataforma de gestión de valorizaciones de obra del SEACE de forma permanente."
     ],
     "medios_verificacion": [
-      "Formato 12 B (SSI del MEF). Consultar ejecución financiera en la parte final de dicho formato, en donde aparece el devengado por mes respecto de la programación financiera actualizada.",
+      "Formato 12-B (SSI del MEF). Consultar ejecución financiera en la parte final de dicho formato, donde aparece el devengado por mes respecto de la programación financiera actualizada.",
       "Consulta Amigable del MEF, que permite ver en tiempo real el presupuesto de la inversión pública y su nivel de ejecución.",
-      "Acta de suspensión de obra por falta de pago por parte de la entidad.",
-      "Lineamiento sobre procedimiento de valorización y pago aprobado por la entidad."
+      "Acta de suspensión de obra debido a falta de pago por parte de la entidad (SSI del MEF - Formato 12-B).",
+      "Verificación en la Plataforma de gestión de valorizaciones de obra del SEACE mediante visita de obra o SAIP."
     ],
     "condicion": "Si se cumplen estos verificadores / indicadores, ¡ya cumplimos el ESTÁNDAR 13! Si solo se cumple con el indicador 13.1 y el verificador 13.2, se cumple parcialmente."
   },

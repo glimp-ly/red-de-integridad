@@ -190,7 +190,7 @@
 
 .veeduria-portals-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -790,4 +790,29 @@
     .veeduria-obra-details-grid {
         grid-template-columns: 1fr;
     }
+}
+
+.franja-estandares {
+    border-left: 4px solid var(--verde-dark);
+}
+
+.veeduria-eval-select {
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text-dark);
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.veeduria-a120-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #eaf2e0;
+    color: #496524;
+    font-size: 0.72rem;
+    font-weight: 700;
 }

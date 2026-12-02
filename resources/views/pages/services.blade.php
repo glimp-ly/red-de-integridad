@@ -60,328 +60,394 @@
         </div>
 
         <div class="standards-grid" id="standardsGrid">
-            <div class="standard-card" data-standard="1" data-phase="preparatorios">
+            <div class="standard-card" data-standard="1" data-phase="preparatorios" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">1</div>
-                    <div class="standard-title">Participación Multiactor</div>
+                    <div class="standard-title">El proyecto de inversión pública cierra brechas y es de interés público</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Falta de inclusión de actores relevantes en la toma de decisiones</p>
+                        <p>El proyecto seleccionado no cierra brechas de servicios o infraestructura a favor de la población beneficiaria.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Número de actores participantes, frecuencia de reuniones, representatividad</p>
+                        <p>Contribución a brechas priorizadas para la región con aporte mayor a 0 % en el Formato 7-A (SSI-MEF).</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Establecer espacios de participación, documentar decisiones, garantizar transparencia</p>
+                        <p>Verificar el registro del proyecto en el SSI del MEF y su contribución al cierre de brechas.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="2" data-phase="preparatorios">
+            <div class="standard-card" data-standard="2" data-phase="preparatorios" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">2</div>
-                    <div class="standard-title">Transparencia en Procesos</div>
+                    <div class="standard-title">Gestión integral de riesgos durante la ejecución de la inversión pública</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Información no accesible o incompleta sobre procesos de inversión</p>
+                        <p>Falta de identificación y mitigación de riesgos previsibles, afectando la continuidad de la obra.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Disponibilidad de información pública, acceso a documentos, claridad de procesos</p>
+                        <p>Matriz de riesgos incluida en el ETO y avance mayor o igual al 50 % en su plan de mitigación.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Publicar información, crear portales de transparencia, capacitar en acceso a información</p>
+                        <p>Revisar el Estudio de Riesgos del ETO en el SEACE y solicitar el avance del plan de mitigación vía SAIP.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="3" data-phase="preparatorios">
+            <div class="standard-card" data-standard="3" data-phase="preparatorios" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">3</div>
-                    <div class="standard-title">Rendición de Cuentas</div>
+                    <div class="standard-title">Presentación oportuna de la Declaración Jurada de Intereses (DJI)</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Falta de responsabilidad en la ejecución de proyectos</p>
+                        <p>Conflicto de intereses entre funcionarios vinculados a la contratación y los postores o contratistas.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Reportes de avance, auditorías realizadas, respuesta a denuncias</p>
+                        <p>Al menos 50 % de los 14 cargos clave con DJI presentada y sin conflicto de intereses con el ganador.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Establecer mecanismos de reporte, realizar auditorías periódicas, crear canales de denuncia
-                        </p>
+                        <p>Cruzar las DJI del portal de la CGR con socios y representantes en la Ficha OECE del contratista.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="4" data-phase="preparatorios">
+            <div class="standard-card" data-standard="4" data-phase="preparatorios" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">4</div>
-                    <div class="standard-title">Gestión de Conflictos de Interés</div>
+                    <div class="standard-title">Calidad del Expediente Técnico de Obra (ETO)</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Decisiones sesgadas por intereses particulares</p>
+                        <p>Deficiencias técnicas, interferencias no identificadas o falta de disponibilidad de terreno que paralizan la obra.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Declaraciones de interés, conflictos identificados, resoluciones documentadas</p>
+                        <p>Identificación de interferencias, libre disponibilidad de terreno, SSI actualizado (F12-B) y checklist mínimo.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Implementar políticas de conflicto de interés, capacitar funcionarios, documentar decisiones
-                        </p>
+                        <p>Corroborar disponibilidad de terreno, actualización en SSI-MEF y socialización con la población beneficiaria.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="5" data-phase="preparatorios">
+            <div class="standard-card" data-standard="5" data-phase="preparatorios" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">5</div>
-                    <div class="standard-title">Selección Transparente de Contratistas</div>
+                    <div class="standard-title">Acuerdos de colaboración público-privada</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Favoritismo en la selección de proveedores</p>
+                        <p>Limitados espacios técnicos público-privados para recoger aportes tempranos y evitar retrasos contractuales.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Procesos de selección documentados, criterios claros, participantes registrados</p>
+                        <p>Mesas técnicas público-privadas, compromisos de veeduría multiactor y socialización abierta del proyecto.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Publicar convocatorias, establecer criterios objetivos, documentar evaluaciones</p>
+                        <p>Verificar actas de mesas técnicas, convocatorias abiertas y publicación informativa con proveedores.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="6" data-phase="seleccion">
+            <div class="standard-card" data-standard="6" data-phase="seleccion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">6</div>
-                    <div class="standard-title">Gestión de Presupuesto</div>
+                    <div class="standard-title">La convocatoria contiene reglas de juego transparentes</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Desviación de recursos, gastos no justificados</p>
+                        <p>Información parcial o incoherente en la convocatoria que restringe la participación y competencia.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Presupuesto ejecutado vs. planificado, justificación de gastos, auditorías</p>
+                        <p>Convocatoria ≤ 9 meses tras aprobar ETO, publicación íntegra en SEACE, sin nulidades e implementación de observaciones OSCE.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Establecer presupuestos detallados, realizar seguimiento, auditar gastos</p>
+                        <p>Auditar la ficha del procedimiento en el SEACE, resolución de ETO y oficios de supervisión del OSCE/OECE.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="7" data-phase="seleccion">
+            <div class="standard-card" data-standard="7" data-phase="seleccion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">7</div>
-                    <div class="standard-title">Monitoreo de Ejecución</div>
+                    <div class="standard-title">Absolución motivada de consultas y observaciones</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Proyectos no ejecutados según lo planificado</p>
+                        <p>Respuestas sin sustento técnico o contrarias a la normativa que limitan la pluralidad de postores.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Avance físico, cumplimiento de cronograma, calidad de obra</p>
+                        <p>Área usuaria y comité de selección responden motivadamente todas las consultas y observaciones.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Establecer indicadores, realizar inspecciones, documentar avances</p>
+                        <p>Revisar el pliego de absolución de consultas y observaciones publicado en el SEACE.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="8" data-phase="seleccion">
+            <div class="standard-card" data-standard="8" data-phase="seleccion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">8</div>
-                    <div class="standard-title">Gestión de Riesgos</div>
+                    <div class="standard-title">Pluralidad de propuestas y trato igualitario</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Identificación tardía de problemas en proyectos</p>
+                        <p>Procesos con un único postor por bases deficientes, valores desajustados o indicios de direccionamiento.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Riesgos identificados, planes de mitigación, seguimiento de riesgos</p>
+                        <p>Número de propuestas válidas presentadas en el procedimiento de selección mayor o igual a 2.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Realizar análisis de riesgos, crear planes de contingencia, monitorear riesgos</p>
+                        <p>Comprobar el acta de presentación y evaluación de propuestas suscrita por el comité en el SEACE.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="9" data-phase="seleccion">
+            <div class="standard-card" data-standard="9" data-phase="seleccion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">9</div>
-                    <div class="standard-title">Protección de Denunciantes</div>
+                    <div class="standard-title">Fiscalización posterior oportuna de la propuesta ganadora</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Represalias contra personas que denuncian irregularidades</p>
+                        <p>Adjudicación con documentación falsa o inexacta que acarrea nulidad del contrato y paralización.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Denuncias recibidas, protección implementada, seguimiento de casos</p>
+                        <p>Fiscalización posterior tras buena pro consentida, 0 documentos falsos y notificación al TCE si corresponde.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Crear canales seguros de denuncia, proteger identidad, investigar denuncias</p>
+                        <p>Solicitar el oficio de fiscalización posterior y su informe de resultados emitido por Logística/OEC.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="10" data-phase="ejecucion">
+            <div class="standard-card" data-standard="10" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">10</div>
-                    <div class="standard-title">Capacitación en Integridad</div>
+                    <div class="standard-title">Suscripción de contrato de acuerdo a requisitos legales</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Falta de conocimiento sobre estándares de integridad</p>
+                        <p>Dilación injustificada o cartas fianza de entidades no autorizadas que ponen en riesgo la obra.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Personal capacitado, cobertura de capacitación, evaluación de conocimiento</p>
+                        <p>Publicación en SEACE en ≤ 10 días hábiles, garantía autorizada por SBS y cláusula de JPRD.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Diseñar programas de capacitación, capacitar regularmente, evaluar aprendizaje</p>
+                        <p>Verificar el contrato en SEACE y validar la entidad emisora de la carta fianza en el portal de la SBS.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="11" data-phase="ejecucion">
+            <div class="standard-card" data-standard="11" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">11</div>
-                    <div class="standard-title">Gestión de Información</div>
+                    <div class="standard-title">Supervisión de obra permanente y preventiva</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Pérdida o manipulación de información importante</p>
+                        <p>Ausencia de supervisión permanente o falta de control de calidad conforme al ETO y normas técnicas.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Sistemas de información implementados, acceso controlado, respaldos realizados</p>
+                        <p>Supervisor vigente, cuaderno de obra físico/digital actualizado y sin quejas ni causales de penalidad.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Implementar sistemas seguros, controlar acceso, realizar respaldos periódicos</p>
+                        <p>Verificar el Cuaderno de Obra del OECE, anotaciones en SSI, informes CGR y realizar visitas de campo.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="12" data-phase="ejecucion">
+            <div class="standard-card" data-standard="12" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">12</div>
-                    <div class="standard-title">Evaluación de Impacto</div>
+                    <div class="standard-title">Adicionales y ampliaciones de plazo motivados</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Proyectos que no generan impacto esperado</p>
+                        <p>Aprobaciones fuera de plazo legal o adicionales injustificados que encarecen y retrasan el proyecto.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Impacto medido, beneficiarios identificados, resultados documentados</p>
+                        <p>Comunicación oportuna dentro de plazos legales y absolución de situaciones adversas de la CGR.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Establecer línea base, medir impacto, documentar resultados</p>
+                        <p>Revisar resoluciones, cédulas de notificación al contratista e informes de control concurrente de la CGR.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="13" data-phase="ejecucion">
+            <div class="standard-card" data-standard="13" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">13</div>
-                    <div class="standard-title">Sostenibilidad</div>
+                    <div class="standard-title">Valorización de obra y pago oportuno y transparente</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Proyectos que no se mantienen en el tiempo</p>
+                        <p>Demoras en pagos que propician espacios irregulares o suspensión de la obra por falta de pago.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Capacidad de mantenimiento, recursos asignados, planes de sostenibilidad</p>
+                        <p>Devengado &gt; 70 % de lo programado (F12-B), sin suspensión por falta de pago y valorizaciones en SEACE.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Planificar sostenibilidad, asignar recursos, capacitar en mantenimiento</p>
+                        <p>Contrastar Consulta Amigable y Formato 12-B del SSI-MEF con la plataforma de valorizaciones del SEACE.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="14" data-phase="ejecucion">
+            <div class="standard-card" data-standard="14" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">14</div>
-                    <div class="standard-title">Equidad y Acceso</div>
+                    <div class="standard-title">Entidad absuelve las situaciones adversas de la CGR oportunamente</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Beneficios no llegan a poblaciones vulnerables</p>
+                        <p>Falta de acciones correctivas frente a alertas de Contraloría, generando responsabilidades legales.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Cobertura en poblaciones vulnerables, acceso equitativo, participación inclusiva</p>
+                        <p>Notificación a CGR ≤ 3 meses, ≥ 50 % de situaciones adversas corregidas y sin presuntos responsables.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Diseñar acciones inclusivas, monitorear cobertura, garantizar participación</p>
+                        <p>Consultar el Buscador en Línea de Informes de Control de la CGR y monitorear respuestas de la entidad.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="standard-card" data-standard="15" data-phase="ejecucion">
+            <div class="standard-card" data-standard="15" data-phase="ejecucion" tabindex="0" role="button">
                 <div class="standard-header">
                     <div class="standard-number">15</div>
-                    <div class="standard-title">Mejora Continua</div>
+                    <div class="standard-title">Recepción de obra de acuerdo con el ETO</div>
                 </div>
                 <div class="standard-content">
                     <div class="standard-detail">
                         <h4>Riesgos</h4>
-                        <p>Falta de aprendizaje de experiencias previas</p>
+                        <p>Demoras en instalar el comité de recepción o levantamiento incompleto de observaciones para su uso.</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Indicadores</h4>
-                        <p>Lecciones aprendidas documentadas, mejoras implementadas, retroalimentación</p>
+                        <p>Comité instalado en ≤ 20 días hábiles, acta suscrita y participación de veedores (CIP, CAP, OCI o beneficiarios).</p>
                     </div>
                     <div class="standard-detail">
                         <h4>Acciones para Veedores</h4>
-                        <p>Documentar lecciones, implementar mejoras, crear ciclos de retroalimentación</p>
+                        <p>Verificar resolución de comité, acta de recepción y constancia de participación ciudadana como veedor.</p>
                     </div>
                 </div>
             </div>
         </div>
-    
+
+        <!-- Guía Actualizada: 8 Estándares con Enfoque de Accesibilidad (Ley 32069 y Norma Técnica A.120) -->
+        <section class="accessibility-guide-section" aria-labelledby="accGuideTitle">
+            <div class="acc-guide-header">
+                <span class="acc-guide-kicker">Guía Actualizada · Instituto Buen Gobierno e Integridad, EMSOLAM y Red de Integridad</span>
+                <h2 id="accGuideTitle">8 Estándares de Integridad con Enfoque de Accesibilidad</h2>
+                <p>
+                    Marco actualizado a la <strong>Ley General de Contrataciones Públicas (Ley N.° 32069)</strong> y la
+                    <strong>Norma Técnica Peruana A.120</strong> (Accesibilidad Universal en Edificaciones) para que las
+                    personas con discapacidad (PCD) puedan ejercer veeduría virtual y presencial y las obras culminadas
+                    garanticen acceso pleno.
+                </p>
+            </div>
+
+            @php
+                $estandaresAccesibilidad = [
+                    ['num' => 1, 'fase' => 'Actos preparatorios', 'titulo' => 'Elaboración del ETO con criterios de calidad, eficiencia y costo razonable', 'legal' => 'Art. 44 Ley 32069 · DS 009-2025-EF · Norma Técnica A.120', 'criterio' => 'Ingresos y servicios higiénicos accesibles (A.120), símbolos y áreas de refugio accesible, y socialización del ETO con gremios de PCD antes de aprobarse.', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                    ['num' => 2, 'fase' => 'Proceso de selección', 'titulo' => 'Publicación oportuna y completa de la convocatoria en plataformas públicas', 'legal' => 'Art. 63 Reglamento Ley 32069 (DS 015-2025-EF) · Norma A.120', 'criterio' => 'ETO íntegro en SEACE, sin nulidades, levantamiento de observaciones del OSCE/OECE y bases que incorporen la Norma Técnica A.120.', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                    ['num' => 3, 'fase' => 'Proceso de selección', 'titulo' => 'Fomento de la competencia y transparencia en el procedimiento de selección', 'legal' => 'Art. 5 Ley 32069 (Integridad, Libertad de Concurrencia y Competencia)', 'criterio' => 'Al menos dos propuestas presentadas en el acta de presentación y evaluación publicada en SEACE.', 'eval' => 'SI / NO'],
+                    ['num' => 4, 'fase' => 'Ejecución contractual', 'titulo' => 'Suscripción y publicación del contrato conforme a la normativa vigente', 'legal' => 'Arts. 76, 87-90 Reglamento Ley 32069', 'criterio' => 'Contrato publicado en ≤ 10 días hábiles, garantía emitida por entidad autorizada por la SBS y cláusula de Junta de Prevención y Resolución de Disputas (JPRD).', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                    ['num' => 5, 'fase' => 'Ejecución contractual', 'titulo' => 'Supervisión permanente para garantizar la calidad y continuidad de la obra', 'legal' => 'Art. 62 Ley 32069 · Norma Técnica A.120', 'criterio' => 'Cuaderno de obra del OECE actualizado, materiales que no obstruyan el paso, ruta accesible provisional para PCD durante la obra y verificación continua de norma A.120.', 'eval' => 'SI-TOTAL / NO'],
+                    ['num' => 6, 'fase' => 'Ejecución contractual', 'titulo' => 'Justificación oportuna de adicionales y/o ampliaciones para finalidad pública', 'legal' => 'Art. 64 Ley 30225 · Art. 210 Reglamento Ley 32069', 'criterio' => 'Notificación al ejecutor en ≤ 10 días hábiles (adicionales) y ≤ 12 días hábiles (ampliaciones) y absolución de alertas CGR.', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                    ['num' => 7, 'fase' => 'Ejecución contractual', 'titulo' => 'Corrección de situaciones adversas identificadas en informes de control', 'legal' => 'Directiva N.° 013-2022-CG/NORM (Control Simultáneo)', 'criterio' => 'Respuesta a CGR en ≤ 3 meses (90 días), ≥ 50 % de situaciones adversas corregidas y cero responsabilidades identificadas en control posterior.', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                    ['num' => 8, 'fase' => 'Ejecución contractual', 'titulo' => 'Recepción de la obra conforme al expediente técnico para su puesta en servicio', 'legal' => 'Art. 212 Reglamento Ley 30225 / Ley 32069', 'criterio' => 'Comité instalado dentro de 20 días hábiles, suscripción del acta tras levantar observaciones y firma de veedor (CIP, CAP, OCI o población beneficiaria).', 'eval' => 'SI-TOTAL / SI-PARCIAL / NO'],
+                ];
+            @endphp
+
+            <div class="acc-standards-grid">
+                @foreach ($estandaresAccesibilidad as $est)
+                    <article class="acc-standard-card">
+                        <div class="acc-card-top">
+                            <span class="acc-num">{{ $est['num'] }}</span>
+                            <span class="acc-phase-badge">{{ $est['fase'] }}</span>
+                        </div>
+                        <h3>{{ $est['titulo'] }}</h3>
+                        <p class="acc-legal"><strong>Marco legal:</strong> {{ $est['legal'] }}</p>
+                        <p class="acc-criterio">{{ $est['criterio'] }}</p>
+                        <span class="acc-eval">Evaluación: {{ $est['eval'] }}</span>
+                    </article>
+                @endforeach
+            </div>
+
+            <div class="acc-bottom-row">
+                <details class="dji-officials-details">
+                    <summary>Lista de 14 funcionarios clave sujetos a verificación DJI (Estándar 3 · Ley N.° 31227)</summary>
+                    <ol class="dji-officials-list">
+                        <li>Gobernador de la región</li>
+                        <li>Vicegobernador de la región</li>
+                        <li>Gerente general de la región</li>
+                        <li>Consejeros regionales</li>
+                        <li>Área usuaria responsable del requerimiento (infraestructura, salud, transporte, etc.)</li>
+                        <li>Jefe de la Oficina de Administración</li>
+                        <li>Jefe de la Oficina de Logística o equivalente</li>
+                        <li>Jefe de la Oficina de Contabilidad</li>
+                        <li>Jefe de la Oficina de Presupuesto</li>
+                        <li>Miembros titulares y suplentes del comité de selección</li>
+                        <li>Jefe de la Oficina de Planeamiento y Presupuesto o equivalente</li>
+                        <li>Jefe de la Oficina de Asesoría Jurídica</li>
+                        <li>Jefe de la Oficina de Recursos Humanos</li>
+                        <li>Jefe de la Oficina de Programación Multianual de Inversiones (OPMI)</li>
+                    </ol>
+                </details>
+
+                <a href="{{ route('veeduria') }}" class="btn btn-primary acc-veeduria-cta">
+                    <i class="fas fa-magnifying-glass-chart" aria-hidden="true"></i> Aplicar matriz en Veeduría por CUI
+                </a>
+            </div>
+        </section>
+
         <!-- Modal Container -->
     <div id="modalContainer" class="modal-container">
         <div class="modal-overlay" id="modalOverlay"></div>
-        <div class="modal" id="modal">
+        <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalStandardTitle">
             <button class="modal-close" id="modalClose" aria-label="Cerrar">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -391,13 +457,12 @@
 
             <div class="modal-content-new" id="modalContentNew">
                 <!-- Banda superior -->
-                <!-- En la sección del modal header, cambia esto: -->
                 <div class="modal-header-new">
                     <span class="estandar-integridad-label">
 
                     </span>
                     <div class="modal-number-new"></div>
-                    <h2 class="modal-title-new"></h2>
+                    <h2 id="modalStandardTitle" class="modal-title-new"></h2>
                 </div>
 
                 <!-- Cuerpo: layout como la segunda imagen -->

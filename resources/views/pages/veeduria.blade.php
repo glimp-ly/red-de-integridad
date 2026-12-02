@@ -108,6 +108,20 @@
                     'accent' => '#2f6fe0',
                     'url' => config('proyectos.fuentes.dji.url', 'https://appdji.contraloria.gob.pe/djic/'),
                 ],
+                [
+                    'nombre' => 'Contraloría · Informes de Control',
+                    'detalle' => 'Alertas y situaciones adversas',
+                    'icono' => 'fa-shield-alt',
+                    'accent' => '#c04a1c',
+                    'url' => config('proyectos.fuentes.control.url', 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/Avanzado.html'),
+                ],
+                [
+                    'nombre' => 'SBS · Cartas Fianza Autorizadas',
+                    'detalle' => 'Verificación de garantías (E4 / E10)',
+                    'icono' => 'fa-building-columns',
+                    'accent' => '#1f3864',
+                    'url' => 'https://www.sbs.gob.pe/sistema-financiero/relacion-de-empresas-que-se-encuentran-autorizadas-a-emitir-cartas-fianza',
+                ],
             ];
         @endphp
 
@@ -215,6 +229,20 @@
                     <span id="status-franja-mef-api" class="veeduria-badge badge-loading">En espera</span>
                 </header>
                 <div id="body-franja-mef-api" class="veeduria-franja-body"></div>
+            </section>
+
+            <section id="franja-estandares" class="veeduria-franja franja-estandares" aria-labelledby="title-franja-estandares">
+                <header class="veeduria-franja-head">
+                    <div class="veeduria-franja-title-group">
+                        <span class="veeduria-franja-icon"><i class="fas fa-universal-access" aria-hidden="true"></i></span>
+                        <div>
+                            <span class="veeduria-franja-kicker">06 · Matriz de Seguimiento (Ley 32069 / A.120)</span>
+                            <h2 id="title-franja-estandares">Estándares de Integridad y Accesibilidad</h2>
+                        </div>
+                    </div>
+                    <span id="status-franja-estandares" class="veeduria-badge badge-loading">En espera</span>
+                </header>
+                <div id="body-franja-estandares" class="veeduria-franja-body"></div>
             </section>
         </div>
     </div>
