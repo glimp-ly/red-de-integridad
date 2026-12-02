@@ -72,7 +72,7 @@ return [
         'referer' => env('CONTRALORIA_REFERER', 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/Avanzado.html'),
         'user_agent' => env('CONTRALORIA_USER_AGENT', 'RedIntegridadLambayeque-UniversidadSipan/1.0 (proyecto universitario)'),
         'timeout' => (int) env('CONTRALORIA_TIMEOUT', 20), 
-        'cache_ttl' => min(86400, max(60, (int) env('CONTRALORIA_CACHE_TTL', 3600))),
+        'cache_ttl' => min(86400, max(60, (int) env('CONTRALORIA_CACHE_TTL', 86400))),
         'page_size' => 50,
         'max_pages' => (int) env('CONTRALORIA_MAX_PAGES', 3),
         'cui_min_digitos' => 6,

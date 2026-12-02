@@ -103,7 +103,7 @@
             <button id="buscar" type="submit">Consultar CUI</button>
         </div>
         <div class="options-row">
-            <label><input id="refresh" type="checkbox"> Forzar actualización en vivo (omitir caché)</label>
+            <label><input id="refresh" type="checkbox"> Actualizar en vivo (omitir caché de 24 h)</label>
         </div>
     </form>
 
@@ -248,6 +248,16 @@ function renderPresupuestoDetalle(pres) {
     panel.hidden = false;
 }
 
+const refreshCheckbox = document.getElementById('refresh');
+const submitButton = document.getElementById('buscar');
+const syncBuscarLabel = () => {
+    submitButton.textContent = refreshCheckbox.checked ? 'Actualizar en vivo' : 'Consultar CUI';
+};
+refreshCheckbox.addEventListener('change', () => {
+    if (!submitButton.disabled) syncBuscarLabel();
+});
+syncBuscarLabel();
+
 document.getElementById('buscador').addEventListener('submit', async e => {
     e.preventDefault();
     const cui = document.getElementById('cui').value.trim();
@@ -255,16 +265,18 @@ document.getElementById('buscador').addEventListener('submit', async e => {
 
     const year = document.getElementById('year').value.trim();
     const source = document.getElementById('source').value;
-    const refresh = document.getElementById('refresh').checked ? '1' : '0';
+    const refresh = refreshCheckbox.checked ? '1' : '0';
 
-    const button = document.getElementById('buscar');
+    const button = submitButton;
     const status = document.getElementById('estado');
     const grid = document.getElementById('fuentes');
     const project = document.getElementById('proyecto');
     const detail = document.getElementById('presupuesto-detalle');
 
     button.disabled = true;
-    status.textContent = 'Consultando Consulta Amigable y portales públicos…';
+    status.textContent = refresh === '1'
+        ? 'Actualizando en vivo desde portales públicos…'
+        : 'Consultando Consulta Amigable y portales públicos…';
     grid.replaceChildren();
     project.hidden = true;
     detail.hidden = true;
@@ -275,6 +287,7 @@ document.getElementById('buscador').addEventListener('submit', async e => {
 
     try {
         const res = await fetch(`/api/proyectos/${encodeURIComponent(cui)}?${params}`, {
+            cache: 'no-store',
             headers: { Accept: 'application/json' },
             signal: controller.signal
         });
@@ -287,11 +300,14 @@ document.getElementById('buscador').addEventListener('submit', async e => {
             );
         }
 
+        const cacheLabel = data.desde_cache
+            ? ' (en caché · 24 h)'
+            : (refresh === '1' ? ' (actualizado en vivo)' : '');
         project.replaceChildren(
             el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}`, 'eyebrow'),
             el('h2', data.proyecto.nombre || 'Nombre de inversión no confirmado'),
             el('p', [data.proyecto.entidad, data.proyecto.departamento].filter(Boolean).join(' · ') || 'Entidad no informada', 'note'),
-            el('p', `Consultado: ${new Date(data.consultado_en).toLocaleString('es-PE')}${data.desde_cache ? ' (desde caché)' : ''}`, 'meta')
+            el('p', `Consultado: ${new Date(data.consultado_en).toLocaleString('es-PE')}${cacheLabel}`, 'meta')
         );
         project.hidden = false;
 

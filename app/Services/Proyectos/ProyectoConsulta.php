@@ -38,7 +38,7 @@ class ProyectoConsulta
         }
 
         if ($refresh) {
-            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 10));
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 0));
             if ($cooldownSeconds > 0) {
                 Cache::put($cooldownKey, true, $cooldownSeconds);
             }
@@ -413,7 +413,7 @@ class ProyectoConsulta
         }
 
         if ($refresh) {
-            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 10));
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 0));
             if ($cooldownSeconds > 0) {
                 Cache::put($cooldownKey, true, $cooldownSeconds);
             }

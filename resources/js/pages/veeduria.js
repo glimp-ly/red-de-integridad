@@ -155,10 +155,18 @@ document.addEventListener('DOMContentLoaded', () => {
     function resetBtn() {
         submitBtn.disabled = false;
         submitBtn.replaceChildren();
-        const icon = el('i', null, 'fas fa-search');
+        const isLive = Boolean(refreshInput?.checked);
+        const icon = el('i', null, isLive ? 'fas fa-rotate' : 'fas fa-search');
         icon.setAttribute('aria-hidden', 'true');
-        submitBtn.append(icon, ' Consultar CUI');
+        submitBtn.append(icon, isLive ? ' Actualizar en vivo' : ' Consultar CUI');
     }
+
+    if (refreshInput) {
+        refreshInput.addEventListener('change', () => {
+            if (!submitBtn.disabled) resetBtn();
+        });
+    }
+    resetBtn();
 
     function buildSummaryMetrics(items) {
         const grid = el('div', null, 'veeduria-summary-metrics');
@@ -1073,7 +1081,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cacheLabel = data.refresh_cooldown_activo
                     ? ' (en caché · espera breve activa entre actualizaciones en vivo)'
                     : (data.desde_cache
-                        ? ' (en caché)'
+                        ? ' (en caché · 24 h)'
                         : (refresh === '1' ? ' (actualizado en vivo)' : ''));
                 projectPanel.replaceChildren(
                     el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}${autoLabel}`, 'veeduria-eyebrow'),

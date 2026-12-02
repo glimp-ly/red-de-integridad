@@ -56,9 +56,9 @@
                 <div class="veeduria-options-row">
                     <label class="veeduria-checkbox">
                         <input id="veeduriaRefresh" type="checkbox">
-                        <span>Forzar actualización en vivo (omitir caché)</span>
+                        <span>Actualizar en vivo (omitir caché de 24 h)</span>
                     </label>
-                    <span class="veeduria-hint">CUI de 7 dígitos, sin espacios ni letras. El año fiscal se detecta automáticamente.</span>
+                    <span class="veeduria-hint">Desmarcado usa caché de 24 h. Marcado consulta en vivo. El año fiscal se detecta automáticamente.</span>
                 </div>
             </form>
         </section>

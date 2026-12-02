@@ -31,7 +31,7 @@ class BuscadorCGRService
      *
      * @throws ContraloriaException si no se pudo consultar a la Contraloría
      */
-    public function informesPorCui(string $cui): array
+    public function informesPorCui(string $cui, bool $refresh = false): array
     {
         $ttl = (int) config('services.contraloria.cache_ttl');
 
@@ -39,8 +39,16 @@ class BuscadorCGRService
             return $this->consultar($cui);
         }
 
+        $cacheKey = 'contraloria:informes:' . $cui;
+        if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
+            return $cached;
+        }
+
         // Si consultar() lanza una excepción, Laravel NO guarda nada en caché.
-        return Cache::remember('contraloria:informes:' . $cui, $ttl, fn () => $this->consultar($cui));
+        $resultado = $this->consultar($cui);
+        Cache::put($cacheKey, $resultado, min(86400, $ttl));
+
+        return $resultado;
     }
 
     /**

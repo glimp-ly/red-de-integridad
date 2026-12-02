@@ -442,17 +442,18 @@ test('usa el año actual como respaldo si Datos Abiertos del MEF falla al detect
         ->assertJsonPath('anio_origen', 'anio_actual');
 });
 
-test('acota la cache a 24 horas maximo y aplica cooldown contra abuso de refresh=1', function () {
-    expect(config('proyectos.cache_segundos'))->toBeLessThanOrEqual(86400);
+test('acota la cache a 24 horas maximo, usa cache sin refresh y actualiza en vivo cuando se solicita', function () {
+    expect(config('proyectos.cache_segundos'))->toBe(86400);
     expect(config('services.infobras.cache_ttl'))->toBeLessThanOrEqual(86400);
     expect(config('services.oece.cache_ttl'))->toBeLessThanOrEqual(86400);
+    expect(config('services.contraloria.cache_ttl'))->toBe(86400);
 
     Http::fake([
         '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
         '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
         '*traeDetInvSSI' => Http::response([[
             'CODIGO_UNICO' => 2000028,
-            'NOMBRE_INVERSION' => 'OBRA CON COOLDOWN',
+            'NOMBRE_INVERSION' => 'OBRA CACHE Y VIVO',
             'ESTADO' => 'ACTIVO',
             'COSTO_ACTUALIZADO' => 50000,
         ]]),
@@ -462,15 +463,30 @@ test('acota la cache a 24 horas maximo y aplica cooldown contra abuso de refresh
         '*BusquedaInformesCGR.ashx*' => Http::response([]),
     ]);
 
+    // Primera consulta puebla caché de 24 h
     $this->getJson('/api/proyectos/2000028?year=2026')->assertOk()
         ->assertJsonPath('desde_cache', false);
 
-    // Primer refresh=1 sí actualiza en vivo y activa el cooldown
+    // Con casilla desmarcada (refresh=0), responde desde caché
+    $this->getJson('/api/proyectos/2000028?year=2026&refresh=0')->assertOk()
+        ->assertJsonPath('desde_cache', true);
+
+    // Con casilla marcada (refresh=1), siempre actualiza en vivo sin bloqueo por defecto
     $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
         ->assertJsonPath('desde_cache', false)
         ->assertJsonPath('refresh_cooldown_activo', false);
 
-    // Un segundo refresh=1 inmediato queda cubierto por cooldown y responde desde caché
+    $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', false)
+        ->assertJsonPath('refresh_cooldown_activo', false);
+
+    // Si se configura un cooldown explícito por entorno, protege frente a ráfagas
+    config(['proyectos.refresh_cooldown_segundos' => 10]);
+
+    $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', false)
+        ->assertJsonPath('refresh_cooldown_activo', false);
+
     $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
         ->assertJsonPath('desde_cache', true)
         ->assertJsonPath('refresh_cooldown_activo', true);

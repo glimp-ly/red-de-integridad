@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Services\BuscadorCGRService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -194,5 +195,21 @@ class ContraloriaTest extends TestCase
         foreach ($casos as [$texto, $cui, $esperado]) {
             $this->assertSame($esperado, BuscadorCGRService::coincideCui($texto, $cui), "Falló con: {$texto}");
         }
+    }
+
+    public function test_refresh_omite_la_cache_y_actualiza_en_vivo(): void
+    {
+        Cache::flush();
+
+        Http::fake([self::SERVICIO => Http::response([
+            $this->fila('2026CSIL43000144', '20588-2026-CG/GRLA-SCP', 'Obra IOARR - CUI 2518752'),
+        ])]);
+
+        $this->getJson($this->urlApi('2518752'))->assertOk()->assertJsonPath('total', 1);
+        $this->getJson($this->urlApi('2518752'))->assertOk()->assertJsonPath('total', 1);
+        Http::assertSentCount(1);
+
+        $this->getJson($this->urlApi('2518752') . '?refresh=1')->assertOk()->assertJsonPath('total', 1);
+        Http::assertSentCount(2);
     }
 }

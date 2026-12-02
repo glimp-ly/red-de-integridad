@@ -6,6 +6,7 @@ use App\Exceptions\ContraloriaException;
 use App\Http\Controllers\Controller;
 use App\Services\BuscadorCGRService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ContraloriaController extends Controller
 {
@@ -14,7 +15,7 @@ class ContraloriaController extends Controller
      *
      * Devuelve los informes de control cuyo título cita el CUI exacto.
      */
-    public function informes(string $cui, BuscadorCGRService $servicio): JsonResponse
+    public function informes(string $cui, Request $request, BuscadorCGRService $servicio): JsonResponse
     {
         $min = (int) config('services.contraloria.cui_min_digitos');
         $max = (int) config('services.contraloria.cui_max_digitos');
@@ -29,7 +30,7 @@ class ContraloriaController extends Controller
         }
 
         try {
-            $resultado = $servicio->informesPorCui($cui);
+            $resultado = $servicio->informesPorCui($cui, $request->boolean('refresh'));
         } catch (ContraloriaException $e) {
             return $this->error($e->codigoError, $e->getMessage(), $e->estadoHttp);
         }

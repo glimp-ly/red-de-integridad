@@ -4,7 +4,7 @@ $defaultCaBundle = storage_path('app/certs/gobierno-ca-bundle.pem');
 
 return [
     'cache_segundos' => min(86400, max(60, (int) env('PROYECTOS_CACHE_SEGUNDOS', 86400))),
-    'refresh_cooldown_segundos' => max(0, (int) env('PROYECTOS_REFRESH_COOLDOWN', 10)),
+    'refresh_cooldown_segundos' => max(0, (int) env('PROYECTOS_REFRESH_COOLDOWN', 0)),
     'timeout' => (int) env('PROYECTOS_TIMEOUT', 12),
     'consulta_amigable_timeout' => (int) env('PROYECTOS_CONSULTA_AMIGABLE_TIMEOUT', 35),
     'ca_bundle' => env('GOBIERNO_CA_BUNDLE') ?: (is_file($defaultCaBundle) ? $defaultCaBundle : null),
