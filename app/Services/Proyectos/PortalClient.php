@@ -33,9 +33,16 @@ class PortalClient
 
     private function configureCommonOptions(PendingRequest $request, array $options = [], ?int $timeout = null): PendingRequest
     {
+        $proxy = isset($options['proxy']) && is_string($options['proxy']) ? trim($options['proxy']) : '';
+        if ($proxy !== '') {
+            $options['proxy'] = $proxy;
+        } else {
+            unset($options['proxy']);
+        }
+
         $request = $request
             ->withUserAgent('Mozilla/5.0 (compatible; RedIntegridadLambayeque/1.0)')
-            ->connectTimeout(5)
+            ->connectTimeout(isset($options['proxy']) ? 10 : 5)
             ->timeout($timeout ?? (int) config('proyectos.timeout', 12));
 
         $caBundle = config('proyectos.ca_bundle');

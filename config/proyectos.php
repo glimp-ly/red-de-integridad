@@ -8,6 +8,8 @@ return [
     'timeout' => (int) env('PROYECTOS_TIMEOUT', 12),
     'consulta_amigable_timeout' => (int) env('PROYECTOS_CONSULTA_AMIGABLE_TIMEOUT', 35),
     'ca_bundle' => env('GOBIERNO_CA_BUNDLE') ?: (is_file($defaultCaBundle) ? $defaultCaBundle : null),
+    'proxy' => trim((string) env('GOBIERNO_PROXY', '')) ?: null,
+    'ssi_proxy' => trim((string) (env('MEF_SSI_PROXY') ?: env('GOBIERNO_PROXY', ''))) ?: null,
     'consulta_amigable_url' => 'https://apps5.mineco.gob.pe/transparencia',
     'ssi_url' => 'https://ofi5.mef.gob.pe',
     'datos_abiertos_url' => 'https://api.datosabiertos.mef.gob.pe/DatosAbiertos/v1/datastore_search',

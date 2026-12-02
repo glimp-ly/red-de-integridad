@@ -34,9 +34,17 @@ class OecePerfilProvService
             ->connectTimeout(12)
             ->timeout($timeout);
 
+        $options = [];
         $caBundle = config('proyectos.ca_bundle');
         if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
-            $client = $client->withOptions(['verify' => $caBundle]);
+            $options['verify'] = $caBundle;
+        }
+        $proxy = config('services.oece.proxy');
+        if (is_string($proxy) && trim($proxy) !== '') {
+            $options['proxy'] = trim($proxy);
+        }
+        if ($options !== []) {
+            $client = $client->withOptions($options);
         }
 
         if ($retries > 0) {
@@ -244,16 +252,20 @@ class OecePerfilProvService
     {
         $caBundle = config('proyectos.ca_bundle');
         $headers = $this->headers;
-        $verifyOpt = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
+        $httpOptions = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
             ? ['verify' => $caBundle]
             : [];
+        $proxy = config('services.oece.proxy');
+        if (is_string($proxy) && trim($proxy) !== '') {
+            $httpOptions['proxy'] = trim($proxy);
+        }
 
-        $responses = Http::pool(function (Pool $pool) use ($safeId, $headers, $verifyOpt) {
+        $responses = Http::pool(function (Pool $pool) use ($safeId, $headers, $httpOptions) {
             $resumenReq = $pool->as('resumen')->withHeaders($headers)->connectTimeout(10)->timeout(18);
             $gruposReq = $pool->as('grupos')->withHeaders($headers)->connectTimeout(10)->timeout(15);
-            if ($verifyOpt !== []) {
-                $resumenReq = $resumenReq->withOptions($verifyOpt);
-                $gruposReq = $gruposReq->withOptions($verifyOpt);
+            if ($httpOptions !== []) {
+                $resumenReq = $resumenReq->withOptions($httpOptions);
+                $gruposReq = $gruposReq->withOptions($httpOptions);
             }
 
             return [

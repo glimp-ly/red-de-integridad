@@ -98,9 +98,13 @@ class InfobrasApiController extends Controller
             $maxEnrich = min(10, count($resultado['data']));
             $enrichedCount = 0;
             $caBundle = config('proyectos.ca_bundle');
-            $verifyOpt = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
+            $httpOptions = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
                 ? ['verify' => $caBundle]
                 : [];
+            $proxy = config('services.infobras.proxy');
+            if (is_string($proxy) && trim($proxy) !== '') {
+                $httpOptions['proxy'] = trim($proxy);
+            }
 
             foreach ($resultado['data'] as &$obra) {
                 unset($obra['raw']);
@@ -128,12 +132,13 @@ class InfobrasApiController extends Controller
                         $urlGen = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$safeCodigo}";
                         $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}";
 
-                        $poolResp = Http::pool(function (Pool $pool) use ($headers, $verifyOpt, $urlGen, $urlEjec) {
-                            $reqGen = $pool->as('gen')->withHeaders($headers)->connectTimeout(8)->timeout(15);
-                            $reqEjec = $pool->as('ejec')->withHeaders($headers)->connectTimeout(8)->timeout(15);
-                            if ($verifyOpt !== []) {
-                                $reqGen = $reqGen->withOptions($verifyOpt);
-                                $reqEjec = $reqEjec->withOptions($verifyOpt);
+                        $poolResp = Http::pool(function (Pool $pool) use ($headers, $httpOptions, $urlGen, $urlEjec) {
+                            $connectTimeout = isset($httpOptions['proxy']) ? 10 : 8;
+                            $reqGen = $pool->as('gen')->withHeaders($headers)->connectTimeout($connectTimeout)->timeout(15);
+                            $reqEjec = $pool->as('ejec')->withHeaders($headers)->connectTimeout($connectTimeout)->timeout(15);
+                            if ($httpOptions !== []) {
+                                $reqGen = $reqGen->withOptions($httpOptions);
+                                $reqEjec = $reqEjec->withOptions($httpOptions);
                             }
 
                             return [$reqGen->get($urlGen), $reqEjec->get($urlEjec)];
@@ -407,10 +412,19 @@ class InfobrasApiController extends Controller
 
     protected function infobrasHttp(int $timeout = 15)
     {
-        $client = Http::timeout($timeout)->connectTimeout(8);
+        $options = [];
         $caBundle = config('proyectos.ca_bundle');
         if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
-            $client = $client->withOptions(['verify' => $caBundle]);
+            $options['verify'] = $caBundle;
+        }
+        $proxy = config('services.infobras.proxy');
+        if (is_string($proxy) && trim($proxy) !== '') {
+            $options['proxy'] = trim($proxy);
+        }
+
+        $client = Http::timeout($timeout)->connectTimeout(isset($options['proxy']) ? 10 : 8);
+        if ($options !== []) {
+            $client = $client->withOptions($options);
         }
 
         return $client;

@@ -57,10 +57,12 @@ return [
         'cookie' => env('INFOBRAS_COOKIE', ''),
         'user_agent' => env('INFOBRAS_USER_AGENT', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36'),
         'cache_ttl' => min(86400, max(60, (int) env('INFOBRAS_CACHE_TTL', 86400))),
+        'proxy' => trim((string) (env('INFOBRAS_PROXY') ?: env('GOBIERNO_PROXY', ''))) ?: null,
     ],
 
     'oece' => [
         'cache_ttl' => min(86400, max(60, (int) env('OECE_CACHE_TTL', 86400))),
+        'proxy' => trim((string) env('OECE_PROXY', '')) ?: null,
     ],
 
     'mef_api' => [
@@ -77,6 +79,7 @@ return [
         'max_pages' => (int) env('CONTRALORIA_MAX_PAGES', 3),
         'cui_min_digitos' => 6,
         'cui_max_digitos' => 7,
+        'proxy' => trim((string) (env('CONTRALORIA_PROXY') ?: env('GOBIERNO_PROXY', ''))) ?: null,
     ],
 
 ];

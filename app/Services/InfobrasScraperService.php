@@ -61,6 +61,7 @@ class InfobrasScraperService
     protected float $delayMax;
     protected string $cookie;
     protected string $userAgent;
+    protected ?string $proxy;
 
     /**
      * @param array<string, mixed> $config Opciones de configuración personalizadas
@@ -78,6 +79,8 @@ class InfobrasScraperService
         $this->delayMax = (float) ($config['delay_max'] ?? config('services.infobras.delay_max', env('INFOBRAS_DELAY_MAX', 3.5)));
         $this->cookie = (string) ($config['cookie'] ?? config('services.infobras.cookie', env('INFOBRAS_COOKIE', '')));
         $this->userAgent = (string) ($config['user_agent'] ?? config('services.infobras.user_agent', env('INFOBRAS_USER_AGENT', self::DEFAULT_USER_AGENT)));
+        $proxy = trim((string) ($config['proxy'] ?? config('services.infobras.proxy') ?? ''));
+        $this->proxy = $proxy !== '' ? $proxy : null;
     }
 
     /**
@@ -310,6 +313,9 @@ class InfobrasScraperService
         $caBundle = config('proyectos.ca_bundle');
         if (is_string($caBundle) && $caBundle !== '' && is_file($caBundle)) {
             $opciones[CURLOPT_CAINFO] = $caBundle;
+        }
+        if ($this->proxy !== null) {
+            $opciones[CURLOPT_PROXY] = $this->proxy;
         }
 
         if ($metodo === 'GET') {

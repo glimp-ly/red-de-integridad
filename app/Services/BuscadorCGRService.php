@@ -125,15 +125,21 @@ class BuscadorCGRService
 
         try {
             // asForm(): se envía como formulario, igual que la página de la Contraloría.
-            $respuesta = Http::asForm()
+            $req = Http::asForm()
                 ->timeout((int) $config['timeout'])
                 ->retry(2, 250, throw: false)
                 ->withHeaders([
                     'User-Agent' => $config['user_agent'],
                     'Referer' => $config['referer'],
                     'X-Requested-With' => 'XMLHttpRequest',
-                ])
-                ->post($config['url'], $this->parametros($cui, $pagina, $tamano));
+                ]);
+
+            $proxy = $config['proxy'] ?? null;
+            if (is_string($proxy) && trim($proxy) !== '') {
+                $req = $req->connectTimeout(10)->withOptions(['proxy' => trim($proxy)]);
+            }
+
+            $respuesta = $req->post($config['url'], $this->parametros($cui, $pagina, $tamano));
         } catch (ConnectionException $e) {
             Log::error('[Contraloría] No hubo conexión con BuscadorCGR', [
                 'cui' => $cui,

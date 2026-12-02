@@ -65,15 +65,15 @@ class ProyectoConsulta
 
         $respuestas = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $infobrasQuery, $source, $caUrls, $caTimeout) {
             $reqs = [
-                $this->client->configurePoolRequest($pool->as('mef'))
+                $this->client->configurePoolRequest($pool->as('mef'), true, ['proxy' => config('proyectos.ssi_proxy')])
                     ->asForm()
                     ->post("{$ssiBase}/invierteWS/Ssi/traeDetInvSSI", [
                         'id' => $cui,
                         'tipo' => 'SIAF',
                     ]),
-                $this->client->configurePoolRequest($pool->as('infobras'))
+                $this->client->configurePoolRequest($pool->as('infobras'), true, ['proxy' => config('services.infobras.proxy')])
                     ->post('https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/busqueda/obras?'.http_build_query($infobrasQuery)),
-                $this->client->configurePoolRequest($pool->as('control'))
+                $this->client->configurePoolRequest($pool->as('control'), true, ['proxy' => config('services.contraloria.proxy')])
                     ->get('https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx', [
                         'ActionPage' => 'TransportType',
                         'Action' => 'loadInformesElastic',
@@ -84,7 +84,7 @@ class ProyectoConsulta
             ];
 
             if ($source === 'mef') {
-                $reqs[] = $this->client->configurePoolRequest($pool->as('presupuesto_ssi'))
+                $reqs[] = $this->client->configurePoolRequest($pool->as('presupuesto_ssi'), true, ['proxy' => config('proyectos.ssi_proxy')])
                     ->asForm()
                     ->post("{$ssiBase}/invierteWS/Dashboard/traeDevengSSI", [
                         'id' => $cui,
@@ -223,7 +223,7 @@ class ProyectoConsulta
         $codSnip = ($inversion['COD_SNIP'] ?? '') !== '' ? (string) $inversion['COD_SNIP'] : '0';
         $dependientes = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $codSnip, $rucs) {
             $reqs = [
-                $this->client->configurePoolRequest($pool->as('seace'))
+                $this->client->configurePoolRequest($pool->as('seace'), true, ['proxy' => config('proyectos.ssi_proxy')])
                     ->asForm()
                     ->post("{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH", [
                         'id' => $cui,
@@ -233,7 +233,7 @@ class ProyectoConsulta
             ];
 
             foreach (array_slice($rucs, 0, 5) as $ruc) {
-                $reqs[] = $this->client->configurePoolRequest($pool->as('ruc:'.$ruc))
+                $reqs[] = $this->client->configurePoolRequest($pool->as('ruc:'.$ruc), true, ['proxy' => config('services.oece.proxy')])
                     ->get('https://eap.oece.gob.pe/perfilprov-bus/1.0/tarjetas', [
                         'searchText' => $ruc,
                         'pageSize' => 5,
@@ -841,7 +841,7 @@ class ProyectoConsulta
     private function safePostSsi(string $url, array $form): mixed
     {
         try {
-            return $this->client->request()->asForm()->post($url, $form);
+            return $this->client->request(true, ['proxy' => config('proyectos.ssi_proxy')])->asForm()->post($url, $form);
         } catch (Throwable $e) {
             report($e);
 
