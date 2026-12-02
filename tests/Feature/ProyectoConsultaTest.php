@@ -467,9 +467,61 @@ test('acota la cache a 24 horas maximo y aplica cooldown contra abuso de refresh
 
     // Primer refresh=1 sí actualiza en vivo y activa el cooldown
     $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
-        ->assertJsonPath('desde_cache', false);
+        ->assertJsonPath('desde_cache', false)
+        ->assertJsonPath('refresh_cooldown_activo', false);
 
     // Un segundo refresh=1 inmediato queda cubierto por cooldown y responde desde caché
     $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
-        ->assertJsonPath('desde_cache', true);
+        ->assertJsonPath('desde_cache', true)
+        ->assertJsonPath('refresh_cooldown_activo', true);
+});
+
+test('respalda metadatos y devengado acumulado desde Datos Abiertos del MEF cuando SSI e Infobras fallan', function () {
+    $htmlNiv = htmlNavegar7ConFilas([[
+        'codigo' => 'E',
+        'descripcion' => 'GOBIERNO NACIONAL',
+        'pia' => '0',
+        'pim' => '9,826',
+        'certificacion' => '1,826',
+        'comp_anual' => '1,826',
+        'comp_mensual' => '1,826',
+        'devengado' => '1,826',
+        'girado' => '1,826',
+        'avance' => '18.6',
+    ]]);
+
+    Http::fake([
+        '*datastore_search*' => Http::response([
+            'records' => [[
+                'CODIGO_UNICO' => '2201328',
+                'CODIGO_SNIP' => '225269',
+                'NOMBRE_INVERSION' => 'MEJORAMIENTO MANGLARES DE TUMBES',
+                'ENTIDAD' => 'MINISTERIO DE COMERCIO EXTERIOR Y TURISMO - MINCETUR',
+                'DEPARTAMENTO' => 'TUMBES',
+                'ESTADO' => 'ACTIVO',
+                'COSTO_ACTUALIZADO' => '13074650.16',
+                'ANIO_PROCESO' => '2026',
+                'PIM_ANIO_ACTUAL' => '9826',
+                'DEVEN_ACUMUL_ANIO_ANT' => '1000000.00',
+                'DEV_ANIO_ACTUAL' => '1826.00',
+            ]],
+        ]),
+        '*Navegar_7.aspx*&1=' => Http::response($htmlNiv),
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*traeDetInvSSI' => Http::response('Forbidden', 403),
+        '*Mapa/busqueda/obras*' => Http::response('Gateway Timeout', 504),
+        '*traeContratoSeaceDWH' => Http::response('Forbidden', 403),
+        '*BusquedaInformesCGR.ashx*' => Http::response('Timeout', 504),
+    ]);
+
+    $this->getJson('/api/proyectos/2201328')->assertOk()
+        ->assertJsonPath('anio_fiscal', 2026)
+        ->assertJsonPath('proyecto.nombre', 'MEJORAMIENTO MANGLARES DE TUMBES')
+        ->assertJsonPath('proyecto.entidad', 'MINISTERIO DE COMERCIO EXTERIOR Y TURISMO - MINCETUR')
+        ->assertJsonPath('proyecto.departamento', 'TUMBES')
+        ->assertJsonPath('fuentes.mef.estado', 'ok')
+        ->assertJsonPath('fuentes.mef.via', 'Datos Abiertos MEF (respaldo SSI)')
+        ->assertJsonPath('fuentes.mef.datos.0.costo_actualizado_soles', 13074650.16)
+        ->assertJsonPath('fuentes.presupuesto.datos.0.pim_anio_vigente_soles', 9826)
+        ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_acumulado_soles', 1001826);
 });

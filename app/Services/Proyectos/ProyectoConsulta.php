@@ -21,14 +21,16 @@ class ProyectoConsulta
     {
         $refresh = (bool) ($opciones['refresh'] ?? false);
         $source = (string) ($opciones['source'] ?? 'auto');
-        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh);
+        $cooldownKey = "proyecto:refresh_cooldown:{$cui}";
+        $cooldownActivo = $refresh && Cache::has($cooldownKey);
+        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh && ! $cooldownActivo);
         $year = $anioInfo['year'];
 
         $cacheKey = "proyecto:v3:{$cui}:{$year}:{$source}";
-        $cooldownKey = "proyecto:refresh_cooldown:{$cui}";
         $cached = Cache::get($cacheKey);
-        if ($cached !== null && (! $refresh || Cache::has($cooldownKey))) {
+        if ($cached !== null && (! $refresh || $cooldownActivo)) {
             $cached['desde_cache'] = true;
+            $cached['refresh_cooldown_activo'] = $cooldownActivo;
             $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
             $cached['anio_origen'] = $anioInfo['origen'];
 
@@ -36,7 +38,7 @@ class ProyectoConsulta
         }
 
         if ($refresh) {
-            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 60));
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 10));
             if ($cooldownSeconds > 0) {
                 Cache::put($cooldownKey, true, $cooldownSeconds);
             }
@@ -143,6 +145,36 @@ class ProyectoConsulta
                 ], $match),
             ];
         });
+
+        if ($inversion === null) {
+            $registroAbierto = $anioInfo['registro_datos_abiertos'] ?? null;
+            if (
+                $registroAbierto === null
+                && ! ($anioInfo['automatico'] ?? false)
+                && in_array($fuentes['mef']['estado'], ['bloqueado', 'no_disponible'], true)
+                && ($refresh || $this->local->respaldo($cui, 'mef') === null)
+            ) {
+                $registroAbierto = $this->consultarRegistroDatosAbiertos($cui)['inversion'];
+            }
+
+            if ($registroAbierto !== null) {
+                $inversion = $registroAbierto;
+                $fuentes['mef'] = array_replace($fuentes['mef'], [
+                    'estado' => 'ok',
+                    'via' => 'Datos Abiertos MEF (respaldo SSI)',
+                    'consulta_url' => (string) config('proyectos.datos_abiertos_url'),
+                    '_contextos' => [array_intersect_key($inversion, array_flip([
+                        'CODIGO_UNICO', 'COD_SNIP', 'NOMBRE_INVERSION', 'ENTIDAD', 'SECTOR', 'DEV_ACUMULADO',
+                    ]))],
+                    'mensaje' => 'SSI del MEF no respondió; metadatos obtenidos desde Datos Abiertos del MEF.',
+                    'datos' => [[
+                        'nombre_inversion' => $inversion['NOMBRE_INVERSION'] ?? null,
+                        'estado' => $inversion['ESTADO'] ?? null,
+                        'costo_actualizado_soles' => $this->numero($inversion['COSTO_ACTUALIZADO'] ?? null),
+                    ]],
+                ]);
+            }
+        }
 
         $this->intentar($fuentes['infobras'], function () use ($cui, &$obras, $respuestas, $infobrasQuery) {
             $url = 'https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/busqueda/obras';
@@ -343,16 +375,19 @@ class ProyectoConsulta
             'anio_origen' => $anioInfo['origen'],
             'consultado_en' => now()->toIso8601String(),
             'desde_cache' => false,
+            'refresh_cooldown_activo' => false,
             'resultado' => $conDatos > 0 ? 'parcial' : 'sin_datos_confirmados',
             'proyecto' => [
                 'nombre' => $inversion['NOMBRE_INVERSION'] ?? $obras[0]['nombrObra'] ?? null,
                 'entidad' => $inversion['ENTIDAD'] ?? $obras[0]['nombreEntidad'] ?? null,
-                'departamento' => $obras[0]['nombrDepartamento'] ?? null,
+                'departamento' => $obras[0]['nombrDepartamento'] ?? $inversion['DEPARTAMENTO'] ?? null,
             ],
             'fuentes' => $fuentes,
         ];
 
-        Cache::put($cacheKey, $result, $conDatos > 0 ? $this->cacheTtlSegundos() : 60);
+        if ($conDatos > 0 || $cached === null) {
+            Cache::put($cacheKey, $result, $conDatos > 0 ? $this->cacheTtlSegundos() : 60);
+        }
 
         return $result;
     }
@@ -361,14 +396,16 @@ class ProyectoConsulta
     {
         $refresh = (bool) ($opciones['refresh'] ?? false);
         $source = (string) ($opciones['source'] ?? 'auto');
-        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh);
+        $cooldownKey = "presupuesto:refresh_cooldown:{$cui}";
+        $cooldownActivo = $refresh && Cache::has($cooldownKey);
+        $anioInfo = $this->resolverAnioFiscal($cui, $opciones['year'] ?? null, $refresh && ! $cooldownActivo);
         $year = $anioInfo['year'];
 
         $cacheKey = "presupuesto:v3:{$cui}:{$year}:{$source}";
-        $cooldownKey = "presupuesto:refresh_cooldown:{$cui}:{$year}";
         $cached = Cache::get($cacheKey);
-        if ($cached !== null && (! $refresh || Cache::has($cooldownKey))) {
+        if ($cached !== null && (! $refresh || $cooldownActivo)) {
             $cached['desde_cache'] = true;
+            $cached['refresh_cooldown_activo'] = $cooldownActivo;
             $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
             $cached['anio_origen'] = $anioInfo['origen'];
 
@@ -376,7 +413,7 @@ class ProyectoConsulta
         }
 
         if ($refresh) {
-            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 60));
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 10));
             if ($cooldownSeconds > 0) {
                 Cache::put($cooldownKey, true, $cooldownSeconds);
             }
@@ -406,7 +443,16 @@ class ProyectoConsulta
             $ssiResponse = $this->safePostSsi("{$ssiBase}/invierteWS/Dashboard/traeDevengSSI", ['id' => $cui, 'tipo' => 'FINAN']);
         }
 
-        $presupuesto = $this->resolverPresupuesto($base, $cui, $year, $source, null, $caResultado, $caError, $ssiResponse);
+        $presupuesto = $this->resolverPresupuesto(
+            $base,
+            $cui,
+            $year,
+            $source,
+            $anioInfo['registro_datos_abiertos'] ?? null,
+            $caResultado,
+            $caError,
+            $ssiResponse,
+        );
         if (! $refresh && in_array($presupuesto['estado'], ['bloqueado', 'no_disponible'], true)) {
             $anterior = $this->local->respaldo($cui, "presupuesto:{$year}");
             if ($anterior !== null) {
@@ -430,14 +476,17 @@ class ProyectoConsulta
             'anio_origen' => $anioInfo['origen'],
             'consultado_en' => now()->toIso8601String(),
             'desde_cache' => false,
+            'refresh_cooldown_activo' => false,
             'presupuesto' => $presupuesto,
         ];
 
-        Cache::put(
-            $cacheKey,
-            $payload,
-            $presupuesto['datos'] !== [] ? $this->cacheTtlSegundos() : 60
-        );
+        if ($presupuesto['datos'] !== [] || $cached === null) {
+            Cache::put(
+                $cacheKey,
+                $payload,
+                $presupuesto['datos'] !== [] ? $this->cacheTtlSegundos() : 60
+            );
+        }
 
         return $payload;
     }
@@ -448,10 +497,10 @@ class ProyectoConsulta
     }
 
     /**
-     * Determina el año fiscal a consultar. Si el cliente no lo envía, consulta el recurso
-     * DETALLE_INVERSIONES en Datos Abiertos del MEF para elegir el último año activo o devengado.
+     * Determina el año fiscal a consultar y conserva los metadatos públicos de
+     * DETALLE_INVERSIONES en Datos Abiertos del MEF como respaldo si el SSI falla.
      *
-     * @return array{year:int,automatico:bool,origen:string}
+     * @return array{year:int,automatico:bool,origen:string,registro_datos_abiertos:?array}
      */
     private function resolverAnioFiscal(string $cui, mixed $yearOption, bool $refresh): array
     {
@@ -460,75 +509,58 @@ class ProyectoConsulta
                 'year' => (int) $yearOption,
                 'automatico' => false,
                 'origen' => 'parametro',
+                'registro_datos_abiertos' => null,
             ];
         }
 
         $cacheKey = "proyecto:anio:v1:{$cui}";
         if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
+            $cached['registro_datos_abiertos'] ??= null;
+
             return $cached;
         }
 
         $fallbackYear = (int) now()->format('Y');
         $resolvedYear = null;
         $origen = 'anio_actual';
+        $abiertos = $this->consultarRegistroDatosAbiertos($cui);
+        $row = $abiertos['row'];
 
-        $url = (string) config('proyectos.datos_abiertos_url');
-        $resourceId = (string) config('proyectos.datos_abiertos_detalle_resource_id');
+        if (is_array($row)) {
+            $anioProceso = $this->extraerAnioValido($row['ANIO_PROCESO'] ?? null);
+            $tieneMovimientoActual = false;
+            foreach ([
+                'PIM_ANIO_ACTUAL',
+                'PIA_ANIO_ACTUAL',
+                'DEV_ANIO_ACTUAL',
+                'CERTIF_ANIO_ACTUAL',
+                'COMPROM_ANUAL_ANIO_ACTUAL',
+            ] as $campo) {
+                if (($this->numero($row[$campo] ?? null) ?? 0.0) > 0.0) {
+                    $tieneMovimientoActual = true;
+                    break;
+                }
+            }
 
-        if ($url !== '' && $resourceId !== '') {
-            try {
-                $response = $this->client->request(true, [], 8)->get($url, [
-                    'resource_id' => $resourceId,
-                    'filters' => json_encode(['CODIGO_UNICO' => $cui]),
-                    'limit' => 1,
-                ]);
-
-                if ($response->successful()) {
-                    $json = $response->json();
-                    $row = is_array($json)
-                        ? ($json['records'][0] ?? $json['result']['records'][0] ?? null)
-                        : null;
-
-                    if (is_array($row)) {
-                        $anioProceso = $this->extraerAnioValido($row['ANIO_PROCESO'] ?? null);
-                        $tieneMovimientoActual = false;
-                        foreach ([
-                            'PIM_ANIO_ACTUAL',
-                            'PIA_ANIO_ACTUAL',
-                            'DEV_ANIO_ACTUAL',
-                            'CERTIF_ANIO_ACTUAL',
-                            'COMPROM_ANUAL_ANIO_ACTUAL',
-                        ] as $campo) {
-                            if (($this->numero($row[$campo] ?? null) ?? 0.0) > 0.0) {
-                                $tieneMovimientoActual = true;
-                                break;
-                            }
-                        }
-
-                        if ($anioProceso !== null && $tieneMovimientoActual) {
-                            $resolvedYear = $anioProceso;
-                            $origen = 'datos_abiertos_mef_activo';
-                        } elseif (($anioUltDev = $this->extraerAnioValido($row['ULTIMO_DEVENGADO'] ?? null)) !== null) {
-                            $resolvedYear = $anioUltDev;
-                            $origen = 'datos_abiertos_mef_ultimo_devengado';
-                        } else {
-                            foreach ([
-                                $anioProceso,
-                                $this->extraerAnioValido($row['PRIMER_DEVENGADO'] ?? null),
-                                $this->extraerAnioValido($row['FECHA_VIABILIDAD'] ?? null),
-                                $this->extraerAnioValido($row['FECHA_REGISTRO'] ?? null),
-                            ] as $candidato) {
-                                if ($candidato !== null) {
-                                    $resolvedYear = $candidato;
-                                    $origen = 'datos_abiertos_mef_registro';
-                                    break;
-                                }
-                            }
-                        }
+            if ($anioProceso !== null && $tieneMovimientoActual) {
+                $resolvedYear = $anioProceso;
+                $origen = 'datos_abiertos_mef_activo';
+            } elseif (($anioUltDev = $this->extraerAnioValido($row['ULTIMO_DEVENGADO'] ?? null)) !== null) {
+                $resolvedYear = $anioUltDev;
+                $origen = 'datos_abiertos_mef_ultimo_devengado';
+            } else {
+                foreach ([
+                    $anioProceso,
+                    $this->extraerAnioValido($row['PRIMER_DEVENGADO'] ?? null),
+                    $this->extraerAnioValido($row['FECHA_VIABILIDAD'] ?? null),
+                    $this->extraerAnioValido($row['FECHA_REGISTRO'] ?? null),
+                ] as $candidato) {
+                    if ($candidato !== null) {
+                        $resolvedYear = $candidato;
+                        $origen = 'datos_abiertos_mef_registro';
+                        break;
                     }
                 }
-            } catch (Throwable $e) {
-                report($e);
             }
         }
 
@@ -536,6 +568,7 @@ class ProyectoConsulta
             'year' => $resolvedYear ?? $fallbackYear,
             'automatico' => true,
             'origen' => $origen,
+            'registro_datos_abiertos' => $abiertos['inversion'],
         ];
 
         Cache::put(
@@ -545,6 +578,97 @@ class ProyectoConsulta
         );
 
         return $result;
+    }
+
+    /**
+     * Consulta DETALLE_INVERSIONES en Datos Abiertos del MEF por CUI y devuelve
+     * tanto el registro crudo como el arreglo normalizado compatible con SSI.
+     *
+     * @return array{row:?array,inversion:?array}
+     */
+    private function consultarRegistroDatosAbiertos(string $cui): array
+    {
+        $url = (string) config('proyectos.datos_abiertos_url');
+        $resourceId = (string) config('proyectos.datos_abiertos_detalle_resource_id');
+        if ($url === '' || $resourceId === '') {
+            return ['row' => null, 'inversion' => null];
+        }
+
+        try {
+            $response = $this->client->request(true, [], 8)->get($url, [
+                'resource_id' => $resourceId,
+                'filters' => json_encode(['CODIGO_UNICO' => $cui]),
+                'limit' => 1,
+            ]);
+
+            if (! $response->successful()) {
+                return ['row' => null, 'inversion' => null];
+            }
+
+            $json = $response->json();
+            $row = is_array($json)
+                ? ($json['records'][0] ?? $json['result']['records'][0] ?? null)
+                : null;
+            if (! is_array($row)) {
+                return ['row' => null, 'inversion' => null];
+            }
+
+            return [
+                'row' => $row,
+                'inversion' => $this->normalizarRegistroDatosAbiertos($row, $cui),
+            ];
+        } catch (Throwable $e) {
+            report($e);
+
+            return ['row' => null, 'inversion' => null];
+        }
+    }
+
+    private function normalizarRegistroDatosAbiertos(array $row, string $cui): ?array
+    {
+        $texto = static function (array $source, array $keys): ?string {
+            foreach ($keys as $key) {
+                $val = $source[$key] ?? null;
+                if (is_string($val) && trim($val) !== '') {
+                    return trim($val);
+                }
+            }
+
+            return null;
+        };
+
+        $nombre = $texto($row, ['NOMBRE_INVERSION', 'NOM_INVERSION', 'PROYECTO']);
+        $entidad = $texto($row, ['ENTIDAD', 'DES_UNIDAD_EJECUTORA', 'NOMBRE_UEI', 'NOMBRE_UE', 'UNIDAD_EJECUTORA', 'NOMBRE_OPMI', 'PLIEGO']);
+        $departamento = $texto($row, ['DEPARTAMENTO', 'NOM_DEPARTAMENTO', 'REGION']);
+        $estado = $texto($row, ['ESTADO', 'SITUACION']);
+        $costo = $this->numero($row['COSTO_ACTUALIZADO'] ?? $row['MONTO_ACTUALIZADO'] ?? null);
+
+        if ($nombre === null && $entidad === null && $estado === null && $costo === null) {
+            return null;
+        }
+
+        $devAcumulado = $this->numero($row['DEV_ACUMULADO'] ?? null);
+        if ($devAcumulado === null) {
+            $devAnt = $this->numero($row['DEVEN_ACUMUL_ANIO_ANT'] ?? null);
+            $devAct = $this->numero($row['DEV_ANIO_ACTUAL'] ?? null);
+            if ($devAnt !== null || $devAct !== null) {
+                $devAcumulado = round(($devAnt ?? 0.0) + ($devAct ?? 0.0), 2);
+            }
+        }
+
+        $snipRaw = $row['CODIGO_SNIP'] ?? $row['COD_SNIP'] ?? null;
+
+        return [
+            'CODIGO_UNICO' => (string) ($row['CODIGO_UNICO'] ?? $cui),
+            'COD_SNIP' => is_scalar($snipRaw) && trim((string) $snipRaw) !== '' ? trim((string) $snipRaw) : null,
+            'NOMBRE_INVERSION' => $nombre,
+            'ENTIDAD' => $entidad,
+            'DEPARTAMENTO' => $departamento,
+            'ESTADO' => $estado,
+            'COSTO_ACTUALIZADO' => $costo,
+            'SECTOR' => $texto($row, ['SECTOR', 'NIVEL']),
+            'DEV_ACUMULADO' => $devAcumulado,
+        ];
     }
 
     private function extraerAnioValido(mixed $valor): ?int

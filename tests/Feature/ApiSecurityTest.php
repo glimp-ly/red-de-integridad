@@ -183,3 +183,55 @@ test('cachea respuestas de OECE e INFOBRAS evitando peticiones repetidas al port
     $this->getJson('/api/infobras/cui/2234270')->assertOk()
         ->assertJsonPath('desde_cache', true);
 });
+
+test('refresh=1 omite la cache en OECE e INFOBRAS', function () {
+    Http::fake([
+        '*perfilprov-bus/1.0/ficha/20481446326' => Http::response([
+            'dataInfo' => ['updatedTo' => '2026-12-01'],
+            'proveedorT01' => [
+                'codProv' => '20481446326',
+                'numRuc' => '20481446326',
+                'nomRzsProv' => 'EMPRESA EN VIVO SAC',
+                'esHabilitado' => true,
+                'esAptoContratar' => true,
+            ],
+        ]),
+        '*ficha-proveedor-cns/1.0/ficha/20481446326/resumen' => Http::response([]),
+        '*ficha-proveedor-cns/1.0/smv/20481446326/grupos' => Http::response([]),
+    ]);
+
+    $this->getJson('/oece/proveedor/20481446326')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+
+    $enviosPrimero = count(Http::recorded());
+
+    $this->getJson('/oece/proveedor/20481446326')->assertOk()
+        ->assertJsonPath('desde_cache', true);
+
+    expect(count(Http::recorded()))->toBe($enviosPrimero);
+
+    $this->getJson('/oece/proveedor/20481446326?refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+
+    expect(count(Http::recorded()))->toBeGreaterThan($enviosPrimero);
+
+    $this->mock(InfobrasScraperService::class, function ($mock) {
+        $mock->shouldReceive('consultarPorCui')
+            ->twice()
+            ->with('2234270', ['page' => 1, 'page_size' => 20])
+            ->andReturn([
+                'cui' => '2234270',
+                'status' => 'not_found',
+                'http_code' => 200,
+                'total' => 0,
+                'data' => [],
+                'message' => 'Sin obras.',
+            ]);
+    });
+
+    $this->getJson('/api/infobras/cui/2234270')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+
+    $this->getJson('/api/infobras/cui/2234270?refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+});

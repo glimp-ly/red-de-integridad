@@ -243,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
             const res = await fetch(url, {
+                cache: 'no-store',
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
             });
@@ -273,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     [`PIM ${anio} (S/)`, t.pim],
                     [`Devengado ${anio} (S/)`, t.devengado],
                     ['Avance (%)', t.avance_pct ?? 0],
-                    mefData?.costo_actualizado_soles !== undefined
+                    mefData?.costo_actualizado_soles != null
                         ? ['Costo actualizado (S/)', mefData.costo_actualizado_soles]
                         : ['Devengado acumulado (S/)', pres?.datos?.[0]?.devengado_acumulado_soles],
                 ])
@@ -1069,6 +1070,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 proyectosData = data;
                 const autoLabel = data.anio_detectado_automaticamente ? ' (automático)' : '';
+                const cacheLabel = data.refresh_cooldown_activo
+                    ? ' (en caché · espera breve activa entre actualizaciones en vivo)'
+                    : (data.desde_cache
+                        ? ' (en caché)'
+                        : (refresh === '1' ? ' (actualizado en vivo)' : ''));
                 projectPanel.replaceChildren(
                     el('div', `CUI ${data.cui} · Año fiscal ${data.anio_fiscal}${autoLabel}`, 'veeduria-eyebrow'),
                     el('h2', data.proyecto?.nombre || 'Nombre de inversión no confirmado'),
@@ -1079,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     ),
                     el(
                         'p',
-                        `Consultado: ${new Date(data.consultado_en).toLocaleString('es-PE')}${data.desde_cache ? ' (en caché)' : ''}`,
+                        `Consultado: ${new Date(data.consultado_en).toLocaleString('es-PE')}${cacheLabel}`,
                         'veeduria-meta'
                     )
                 );
@@ -1097,7 +1103,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const taskInfobras = (async () => {
             try {
                 const { res, data } = await fetchJsonWithTimeout(
-                    `/api/infobras/cui/${encodeURIComponent(cui)}`,
+                    `/api/infobras/cui/${encodeURIComponent(cui)}?${params}`,
                     75000
                 );
                 infobrasData = data;
@@ -1157,7 +1163,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setFranjaState('oece', 'Consultando...', 'loading', `Consultando ficha OECE (${oeceId})...`);
             try {
                 const { res, data } = await fetchJsonWithTimeout(
-                    `/oece/proveedor/${encodeURIComponent(oeceId)}`,
+                    `/oece/proveedor/${encodeURIComponent(oeceId)}?${params}`,
                     40000
                 );
                 oeceData = { ok: res.ok, ...data };
@@ -1226,7 +1232,19 @@ document.addEventListener('DOMContentLoaded', () => {
         await Promise.allSettled([taskOece, taskDeclaraciones, taskMefApi]);
         renderFranjaEstandares(cui, proyectosData, infobrasData, oeceData, djiTotal);
 
-        setStatus(`Consulta completada para el CUI ${cui}. Usa "Ver más" en cada franja para revisar el detalle completo.`, 'success');
+        if (refresh === '1' && proyectosData?.refresh_cooldown_activo) {
+            setStatus(
+                `Consulta completada para el CUI ${cui}. Se mostró la caché reciente por espera breve de protección entre actualizaciones en vivo.`,
+                'success'
+            );
+        } else if (refresh === '1' && proyectosData && !proyectosData.desde_cache) {
+            setStatus(
+                `Actualización en vivo completada para el CUI ${cui} (caché omitida). Usa "Ver más" en cada franja para revisar el detalle completo.`,
+                'success'
+            );
+        } else {
+            setStatus(`Consulta completada para el CUI ${cui}. Usa "Ver más" en cada franja para revisar el detalle completo.`, 'success');
+        }
         history.replaceState(
             null,
             '',

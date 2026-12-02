@@ -28,18 +28,20 @@ class ProyectoController extends Controller
     {
         $maxYear = (int) now()->format('Y') + 1;
 
+        $rawRefresh = $request->query('refresh');
+
         $validated = Validator::make(
             [
                 'cui' => $cui,
                 'year' => $request->query('year'),
                 'source' => $request->query('source', 'auto'),
-                'refresh' => $request->query('refresh', false),
+                'refresh' => ($rawRefresh === null || $rawRefresh === '') ? '0' : strtolower((string) $rawRefresh),
             ],
             [
                 'cui' => ['required', 'regex:/^[1-9][0-9]{6}$/D'],
                 'year' => ['nullable', 'integer', 'min:1999', "max:{$maxYear}"],
                 'source' => ['required', 'in:auto,consulta_amigable,mef'],
-                'refresh' => ['boolean'],
+                'refresh' => ['in:0,1,true,false'],
             ],
             [
                 'cui.regex' => 'Ingresa un CUI de 7 dígitos, sin espacios ni letras.',
@@ -49,7 +51,7 @@ class ProyectoController extends Controller
         return [
             'year' => isset($validated['year']) ? (int) $validated['year'] : null,
             'source' => (string) $validated['source'],
-            'refresh' => (bool) ($validated['refresh'] ?? false),
+            'refresh' => $request->boolean('refresh'),
         ];
     }
 }

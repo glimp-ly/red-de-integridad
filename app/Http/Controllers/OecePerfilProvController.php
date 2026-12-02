@@ -28,7 +28,7 @@ class OecePerfilProvController extends Controller
             ], 422);
         }
 
-        $result = $this->service->consultarPorCui($cui);
+        $result = $this->service->consultarPorCui($cui, $request->boolean('refresh'));
 
         if (!$result['success']) {
             return response()->json($result, 404);
@@ -52,7 +52,7 @@ class OecePerfilProvController extends Controller
             if (! $this->isValidIdentifier($cui)) {
                 $error = 'Identificador inválido. Use entre 3 y 30 caracteres alfanuméricos o guiones.';
             } else {
-                $result = $this->service->consultarPorCui($cui);
+                $result = $this->service->consultarPorCui($cui, $request->boolean('refresh'));
                 if ($result['success']) {
                     $data = $result['data'];
                     $message = $result['message'];
@@ -84,7 +84,7 @@ class OecePerfilProvController extends Controller
             ], 422);
         }
 
-        $result = $this->service->consultarPorCui($cui);
+        $result = $this->service->consultarPorCui($cui, $request->boolean('refresh'));
 
         if (!$result['success']) {
             return response()->json($result, 404);
