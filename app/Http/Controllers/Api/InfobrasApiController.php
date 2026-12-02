@@ -6,8 +6,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\InfobrasScraperService;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -56,9 +59,16 @@ class InfobrasApiController extends Controller
             ], 422);
         }
 
-        // --- PASO 1: BÚSQUEDA INICIAL ---
+        // --- PASO 1: CACHE <= 24H Y BÚSQUEDA INICIAL ---
         $page = max(1, min(50, (int) $request->input('page', 1)));
         $pageSize = max(1, min(20, (int) $request->input('page_size', 20)));
+        $cacheKey = "infobras:cui:v1:{$cuiString}:p{$page}:s{$pageSize}";
+        if (!$request->boolean('refresh') && ($cached = Cache::get($cacheKey)) !== null) {
+            $cached['desde_cache'] = true;
+
+            return response()->json($cached, 200);
+        }
+
         $resultado = $this->scraper->consultarPorCui($cuiString, [
             'page' => $page,
             'page_size' => $pageSize,
@@ -85,7 +95,13 @@ class InfobrasApiController extends Controller
                 return trim(preg_replace('/\s+/', ' ', $texto));
             };
 
+            $maxEnrich = min(10, count($resultado['data']));
             $enrichedCount = 0;
+            $caBundle = config('proyectos.ca_bundle');
+            $verifyOpt = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
+                ? ['verify' => $caBundle]
+                : [];
+
             foreach ($resultado['data'] as &$obra) {
                 unset($obra['raw']);
                 $codigoRaw = $obra['codigo_infobras'] ?? null;
@@ -98,7 +114,7 @@ class InfobrasApiController extends Controller
                 $obra['fecha_inicio'] = $obra['fecha_inicio'] ?? null;
                 $obra['fecha_fin']    = $obra['fecha_fin'] ?? null;
 
-                if ($enrichedCount >= 10) {
+                if ($enrichedCount >= $maxEnrich) {
                     continue;
                 }
 
@@ -107,12 +123,24 @@ class InfobrasApiController extends Controller
                     $safeCodigo = rawurlencode($codigo);
                     try {
                         // =======================================================
-                        // ENDPOINT 1: DATOS GENERALES
+                        // ENDPOINTS 1 Y 2 EN PARALELO: DATOS GENERALES + EJECUCIÓN
                         // =======================================================
                         $urlGen = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$safeCodigo}";
-                        $respGen = $this->infobrasHttp(15)->withHeaders($headers)->get($urlGen);
-                        
-                        if ($respGen->successful()) {
+                        $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}";
+
+                        $poolResp = Http::pool(function (Pool $pool) use ($headers, $verifyOpt, $urlGen, $urlEjec) {
+                            $reqGen = $pool->as('gen')->withHeaders($headers)->connectTimeout(8)->timeout(15);
+                            $reqEjec = $pool->as('ejec')->withHeaders($headers)->connectTimeout(8)->timeout(15);
+                            if ($verifyOpt !== []) {
+                                $reqGen = $reqGen->withOptions($verifyOpt);
+                                $reqEjec = $reqEjec->withOptions($verifyOpt);
+                            }
+
+                            return [$reqGen->get($urlGen), $reqEjec->get($urlEjec)];
+                        });
+
+                        $respGen = $poolResp['gen'] ?? null;
+                        if ($respGen instanceof Response && $respGen->successful()) {
                             $textoGen = $sanitizador($respGen->body());
                             
                             if (preg_match('/S\/\.?\s*\|?\s*([0-9.,]{4,})/i', $textoGen, $match) || preg_match('/(?:Costo|Monto|Inversi[óo]n)[^|]*\|\s*(?:S\/\.?\s*\|?\s*)?([0-9.,]{4,})/i', $textoGen, $match)) {
@@ -160,12 +188,11 @@ class InfobrasApiController extends Controller
                         }
 
                         // =======================================================
-                        // ENDPOINT 2: DATOS DE EJECUCIÓN
+                        // ENDPOINT 2: DATOS DE EJECUCIÓN (YA CONSULTADO EN POOL)
                         // =======================================================
-                        $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}";
-                        $respEjec = $this->infobrasHttp(15)->withHeaders($headers)->get($urlEjec);
+                        $respEjec = $poolResp['ejec'] ?? null;
 
-                        if ($respEjec->successful()) {
+                        if ($respEjec instanceof Response && $respEjec->successful()) {
                             $textoEjec = $sanitizador($respEjec->body());
                             
                             if (preg_match('/Avance F[íi]sico(.{1,150}?%)/iu', $textoEjec, $bloque)) {
@@ -245,8 +272,10 @@ class InfobrasApiController extends Controller
                             'error' => $e->getMessage(),
                         ]);
                     }
-                    
-                    usleep(1500000); 
+
+                    if ($enrichedCount < $maxEnrich) {
+                        usleep(300000);
+                    }
                 }
             }
             unset($obra);
@@ -261,14 +290,26 @@ class InfobrasApiController extends Controller
             $httpCode = 502; // Bad Gateway
         }
 
-        return response()->json([
+        $payload = [
             'success' => in_array($resultado['status'], ['success', 'not_found'], true),
             'cui' => $cuiString,
             'status' => $resultado['status'],
             'total_obras' => $resultado['total'] ?? 0,
             'message' => $resultado['message'] ?? '',
             'data' => $resultado['data'] ?? [],
-        ], $httpCode);
+            'desde_cache' => false,
+        ];
+
+        if ($httpCode === 200) {
+            $cacheTtl = min(86400, max(60, (int) config('services.infobras.cache_ttl', 86400)));
+            Cache::put(
+                $cacheKey,
+                $payload,
+                $resultado['status'] === 'success' ? $cacheTtl : min(600, $cacheTtl)
+            );
+        }
+
+        return response()->json($payload, $httpCode);
     }
 
     /**

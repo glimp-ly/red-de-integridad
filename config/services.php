@@ -56,6 +56,11 @@ return [
         'delay_max' => (float) env('INFOBRAS_DELAY_MAX', 3.5),
         'cookie' => env('INFOBRAS_COOKIE', ''),
         'user_agent' => env('INFOBRAS_USER_AGENT', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36'),
+        'cache_ttl' => min(86400, max(60, (int) env('INFOBRAS_CACHE_TTL', 86400))),
+    ],
+
+    'oece' => [
+        'cache_ttl' => min(86400, max(60, (int) env('OECE_CACHE_TTL', 86400))),
     ],
 
     'mef_api' => [
@@ -67,7 +72,7 @@ return [
         'referer' => env('CONTRALORIA_REFERER', 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/Avanzado.html'),
         'user_agent' => env('CONTRALORIA_USER_AGENT', 'RedIntegridadLambayeque-UniversidadSipan/1.0 (proyecto universitario)'),
         'timeout' => (int) env('CONTRALORIA_TIMEOUT', 20), 
-        'cache_ttl' => (int) env('CONTRALORIA_CACHE_TTL', 3600),
+        'cache_ttl' => min(86400, max(60, (int) env('CONTRALORIA_CACHE_TTL', 3600))),
         'page_size' => 50,
         'max_pages' => (int) env('CONTRALORIA_MAX_PAGES', 3),
         'cui_min_digitos' => 6,

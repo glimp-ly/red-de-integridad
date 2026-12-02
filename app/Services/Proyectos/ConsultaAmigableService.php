@@ -6,7 +6,8 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use GuzzleHttp\Cookie\CookieJar;
-use GuzzleHttp\Promise\Utils;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
 
@@ -16,8 +17,7 @@ class ConsultaAmigableService
 
     public function consultar(string $cui, int $year): array
     {
-        $base = rtrim((string) config('proyectos.consulta_amigable_url'), '/');
-        $navResult = $this->consultarNavegar7($base, $cui, $year);
+        $navResult = $this->consultarNavegar7($cui, $year);
 
         if ($navResult['totales'] !== []) {
             return $navResult;
@@ -26,6 +26,13 @@ class ConsultaAmigableService
         if ($navResult['error'] !== null) {
             throw $navResult['error'];
         }
+
+        return $this->consultarFallbackBuscar1($cui, $year, $navResult['consulta_url']);
+    }
+
+    public function consultarFallbackBuscar1(string $cui, int $year, ?string $defaultConsultaUrl = null): array
+    {
+        $base = rtrim((string) config('proyectos.consulta_amigable_url'), '/');
 
         try {
             $buscarResult = $this->consultarBuscar1($base, $cui, $year);
@@ -39,50 +46,21 @@ class ConsultaAmigableService
         return [
             'cui' => $cui,
             'anio_fiscal' => $year,
-            'consulta_url' => $navResult['consulta_url'],
+            'consulta_url' => $defaultConsultaUrl ?? "{$base}/Navegador/Navegar_7.aspx?y={$year}&0=&" . ($year >= 2012 ? '31' : '11') . "={$cui}&8=",
             'metodo' => 'navegar_7',
             'totales' => [],
             'cadenas_funcionales' => $this->emptyChains(),
         ];
     }
 
-    public static function sanitizeAmount(mixed $raw): ?float
+    /**
+     * Construye las 5 URLs de dimensiones funcionales de Navegar_7.aspx para ejecutarlas en pool paralelo.
+     *
+     * @return array<string, string>
+     */
+    public function buildNavegar7Urls(string $cui, int $year): array
     {
-        if ($raw === null || is_bool($raw)) {
-            return null;
-        }
-        if (is_int($raw) || is_float($raw)) {
-            return is_finite((float) $raw) ? (float) $raw : null;
-        }
-
-        $text = str_ireplace('&nbsp;', '', (string) $raw);
-        $text = str_replace(["\u{00a0}", ' ', '%', 'S/', 's/'], '', trim($text));
-        if ($text === '' || $text === '-' || $text === '--') {
-            return null;
-        }
-
-        $hasComma = str_contains($text, ',');
-        $hasDot = str_contains($text, '.');
-        if ($hasComma && $hasDot) {
-            if (strrpos($text, ',') > strrpos($text, '.')) {
-                $text = str_replace('.', '', $text);
-                $text = str_replace(',', '.', $text);
-            } else {
-                $text = str_replace(',', '', $text);
-            }
-        } elseif ($hasComma) {
-            if (preg_match('/^-?\d+,\d{1,2}$/', $text) === 1) {
-                $text = str_replace(',', '.', $text);
-            } else {
-                $text = str_replace(',', '', $text);
-            }
-        }
-
-        return is_numeric($text) && is_finite((float) $text) ? (float) $text : null;
-    }
-
-    private function consultarNavegar7(string $base, string $cui, int $year): array
-    {
+        $base = rtrim((string) config('proyectos.consulta_amigable_url'), '/');
         $isModern = $year >= 2012;
         $projKey = $isModern ? '31' : '11';
         $dims = [
@@ -94,32 +72,33 @@ class ConsultaAmigableService
         ];
 
         $urls = [];
-        $requests = [];
-        $caTimeout = (int) config('proyectos.consulta_amigable_timeout', 35);
         foreach ($dims as $key => $param) {
-            $url = "{$base}/Navegador/Navegar_7.aspx?y={$year}&0=&{$projKey}={$cui}&{$param}=";
-            $urls[$key] = $url;
-            $requests[$key] = $this->client->request(false, [], $caTimeout)->async()->get($url);
+            $urls[$key] = "{$base}/Navegador/Navegar_7.aspx?y={$year}&0=&{$projKey}={$cui}&{$param}=";
         }
 
-        $responses = Utils::settle($requests)->wait();
+        return $urls;
+    }
+
+    /**
+     * @param  array<string, string>  $urls
+     * @param  array<string, mixed>  $responses
+     */
+    public function parseNavegar7Responses(string $cui, int $year, array $urls, array $responses): array
+    {
         $parsed = ['fun' => [], 'niv' => [], 'div' => [], 'grp' => [], 'act' => []];
         $firstError = null;
         $anySuccess = false;
 
-        foreach ($dims as $key => $param) {
-            $outcome = $responses[$key] ?? [];
-            if (($outcome['state'] ?? '') !== 'fulfilled') {
-                $reason = $outcome['reason'] ?? null;
-                $firstError ??= $reason instanceof Throwable
-                    ? new RuntimeException('No se pudo conectar con Consulta Amigable: '.$reason->getMessage(), 504, $reason)
-                    : new RuntimeException('No se pudo conectar con Consulta Amigable.', 504);
+        foreach (array_keys($urls) as $key) {
+            $outcome = $responses[$key] ?? null;
+            if ($outcome instanceof Throwable) {
+                $firstError ??= new RuntimeException('No se pudo conectar con Consulta Amigable: '.$outcome->getMessage(), 504, $outcome);
 
                 continue;
             }
 
             try {
-                $html = $this->client->html($outcome['value']);
+                $html = $this->client->html($outcome);
                 $anySuccess = true;
                 $parsed[$key] = $this->parseNavegar7Table($html);
             } catch (Throwable $e) {
@@ -159,6 +138,60 @@ class ConsultaAmigableService
             ],
             'error' => null,
         ];
+    }
+
+    public static function sanitizeAmount(mixed $raw): ?float
+    {
+        if ($raw === null || is_bool($raw)) {
+            return null;
+        }
+        if (is_int($raw) || is_float($raw)) {
+            return is_finite((float) $raw) ? (float) $raw : null;
+        }
+
+        $text = str_ireplace('&nbsp;', '', (string) $raw);
+        $text = str_replace(["\u{00a0}", ' ', '%', 'S/', 's/'], '', trim($text));
+        if ($text === '' || $text === '-' || $text === '--') {
+            return null;
+        }
+
+        $hasComma = str_contains($text, ',');
+        $hasDot = str_contains($text, '.');
+        if ($hasComma && $hasDot) {
+            if (strrpos($text, ',') > strrpos($text, '.')) {
+                $text = str_replace('.', '', $text);
+                $text = str_replace(',', '.', $text);
+            } else {
+                $text = str_replace(',', '', $text);
+            }
+        } elseif ($hasComma) {
+            if (preg_match('/^-?\d+,\d{1,2}$/', $text) === 1) {
+                $text = str_replace(',', '.', $text);
+            } else {
+                $text = str_replace(',', '', $text);
+            }
+        }
+
+        return is_numeric($text) && is_finite((float) $text) ? (float) $text : null;
+    }
+
+    private function consultarNavegar7(string $cui, int $year): array
+    {
+        $urls = $this->buildNavegar7Urls($cui, $year);
+        $caTimeout = (int) config('proyectos.consulta_amigable_timeout', 35);
+
+        $responses = Http::pool(function (Pool $pool) use ($urls, $caTimeout) {
+            $requests = [];
+            foreach ($urls as $key => $url) {
+                $requests[] = $this->client
+                    ->configurePoolRequest($pool->as($key), false, [], $caTimeout)
+                    ->get($url);
+            }
+
+            return $requests;
+        });
+
+        return $this->parseNavegar7Responses($cui, $year, $urls, $responses);
     }
 
     private function consultarBuscar1(string $base, string $cui, int $year): array

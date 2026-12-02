@@ -2,9 +2,10 @@
 
 namespace App\Services\Proyectos;
 
-use GuzzleHttp\Promise\Utils;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
 
@@ -24,12 +25,21 @@ class ProyectoConsulta
         $year = $anioInfo['year'];
 
         $cacheKey = "proyecto:v3:{$cui}:{$year}:{$source}";
-        if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
+        $cooldownKey = "proyecto:refresh_cooldown:{$cui}";
+        $cached = Cache::get($cacheKey);
+        if ($cached !== null && (! $refresh || Cache::has($cooldownKey))) {
             $cached['desde_cache'] = true;
             $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
             $cached['anio_origen'] = $anioInfo['origen'];
 
             return $cached;
+        }
+
+        if ($refresh) {
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 60));
+            if ($cooldownSeconds > 0) {
+                Cache::put($cooldownKey, true, $cooldownSeconds);
+            }
         }
 
         $fuentes = [];
@@ -48,55 +58,70 @@ class ProyectoConsulta
 
         $ssiBase = rtrim((string) config('proyectos.ssi_url'), '/');
         $infobrasQuery = ['page' => 0, 'rowsPerPage' => 100, 'Parameters' => json_encode(['codSnip' => $cui])];
+        $caUrls = $source !== 'mef' ? $this->consultaAmigable->buildNavegar7Urls($cui, $year) : [];
+        $caTimeout = (int) config('proyectos.consulta_amigable_timeout', 35);
 
-        $peticiones = [
-            'mef' => $this->client->request()->async()->asForm()->post("{$ssiBase}/invierteWS/Ssi/traeDetInvSSI", [
-                'id' => $cui,
-                'tipo' => 'SIAF',
-            ]),
-            'infobras' => $this->client->request()->async()->post(
-                'https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/busqueda/obras?'.http_build_query($infobrasQuery)
-            ),
-            'control' => $this->client->request()->async()->get(
-                'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx',
-                [
-                    'ActionPage' => 'TransportType',
-                    'Action' => 'loadInformesElastic',
-                    'PageSize' => 20,
-                    'PageNumber' => 1,
-                    'pGeneral' => $cui,
-                ]
-            ),
-        ];
+        $respuestas = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $infobrasQuery, $source, $caUrls, $caTimeout) {
+            $reqs = [
+                $this->client->configurePoolRequest($pool->as('mef'))
+                    ->asForm()
+                    ->post("{$ssiBase}/invierteWS/Ssi/traeDetInvSSI", [
+                        'id' => $cui,
+                        'tipo' => 'SIAF',
+                    ]),
+                $this->client->configurePoolRequest($pool->as('infobras'))
+                    ->post('https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/busqueda/obras?'.http_build_query($infobrasQuery)),
+                $this->client->configurePoolRequest($pool->as('control'))
+                    ->get('https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx', [
+                        'ActionPage' => 'TransportType',
+                        'Action' => 'loadInformesElastic',
+                        'PageSize' => 20,
+                        'PageNumber' => 1,
+                        'pGeneral' => $cui,
+                    ]),
+            ];
 
-        $presupuestoPromise = $source === 'mef'
-            ? $this->client->request()->async()->asForm()->post("{$ssiBase}/invierteWS/Dashboard/traeDevengSSI", [
-                'id' => $cui,
-                'tipo' => 'FINAN',
-            ])
-            : null;
-        if ($presupuestoPromise !== null) {
-            $peticiones['presupuesto_ssi'] = $presupuestoPromise;
-        }
+            if ($source === 'mef') {
+                $reqs[] = $this->client->configurePoolRequest($pool->as('presupuesto_ssi'))
+                    ->asForm()
+                    ->post("{$ssiBase}/invierteWS/Dashboard/traeDevengSSI", [
+                        'id' => $cui,
+                        'tipo' => 'FINAN',
+                    ]);
+            } else {
+                foreach ($caUrls as $dim => $caUrl) {
+                    $reqs[] = $this->client->configurePoolRequest($pool->as('ca:'.$dim), false, [], $caTimeout)
+                        ->get($caUrl);
+                }
+            }
+
+            return $reqs;
+        });
 
         $caResultado = null;
         $caError = null;
         if ($source !== 'mef') {
-            try {
-                $caResultado = $this->consultaAmigable->consultar($cui, $year);
-            } catch (Throwable $e) {
-                $caError = $e;
+            $caPoolResponses = [];
+            foreach (array_keys($caUrls) as $dim) {
+                $caPoolResponses[$dim] = $respuestas['ca:'.$dim] ?? null;
+            }
+
+            $navParsed = $this->consultaAmigable->parseNavegar7Responses($cui, $year, $caUrls, $caPoolResponses);
+            if ($navParsed['totales'] !== []) {
+                $caResultado = $navParsed;
+            } elseif ($navParsed['error'] !== null) {
+                $caError = $navParsed['error'];
+            } else {
+                $caResultado = $this->consultaAmigable->consultarFallbackBuscar1($cui, $year, $navParsed['consulta_url']);
             }
         }
-
-        $respuestas = Utils::settle($peticiones)->wait();
 
         $inversion = null;
         $obras = [];
 
         $this->intentar($fuentes['mef'], function () use ($cui, $ssiBase, &$inversion, $respuestas) {
             $url = "{$ssiBase}/invierteWS/Ssi/traeDetInvSSI";
-            $rows = $this->client->json($respuestas['mef']['value'] ?? null);
+            $rows = $this->client->json($respuestas['mef'] ?? null);
             $match = array_values(array_filter(
                 $this->lista($rows, ['CODIGO_UNICO', 'NOMBRE_INVERSION', 'ESTADO', 'COSTO_ACTUALIZADO']),
                 static fn ($r) => (string) ($r['CODIGO_UNICO'] ?? '') === $cui
@@ -121,7 +146,7 @@ class ProyectoConsulta
 
         $this->intentar($fuentes['infobras'], function () use ($cui, &$obras, $respuestas, $infobrasQuery) {
             $url = 'https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/busqueda/obras';
-            $rows = $this->client->json($respuestas['infobras']['value'] ?? null);
+            $rows = $this->client->json($respuestas['infobras'] ?? null);
             if (($rows['Code'] ?? null) !== 0 || ! is_array($rows['Result'] ?? null)) {
                 throw new RuntimeException('Infobras cambió el formato de sus resultados.');
             }
@@ -155,7 +180,7 @@ class ProyectoConsulta
             $inversion,
             $caResultado,
             $caError,
-            $respuestas['presupuesto_ssi']['value'] ?? null,
+            $respuestas['presupuesto_ssi'] ?? null,
         );
 
         $rucs = array_values(array_unique(array_filter(
@@ -163,26 +188,33 @@ class ProyectoConsulta
             static fn ($ruc) => preg_match('/^[12][0-9]{10}$/D', (string) $ruc) === 1
         )));
 
-        $segundaFase = [
-            'seace' => $this->client->request()->async()->asForm()->post("{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH", [
-                'id' => $cui,
-                'codsnip' => ($inversion['COD_SNIP'] ?? '') !== '' ? (string) $inversion['COD_SNIP'] : '0',
-                'vers' => 'v2',
-            ]),
-        ];
+        $codSnip = ($inversion['COD_SNIP'] ?? '') !== '' ? (string) $inversion['COD_SNIP'] : '0';
+        $dependientes = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $codSnip, $rucs) {
+            $reqs = [
+                $this->client->configurePoolRequest($pool->as('seace'))
+                    ->asForm()
+                    ->post("{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH", [
+                        'id' => $cui,
+                        'codsnip' => $codSnip,
+                        'vers' => 'v2',
+                    ]),
+            ];
 
-        foreach (array_slice($rucs, 0, 5) as $ruc) {
-            $segundaFase['ruc:'.$ruc] = $this->client->request()->async()->get(
-                'https://eap.oece.gob.pe/perfilprov-bus/1.0/tarjetas',
-                ['searchText' => $ruc, 'pageSize' => 5, 'pageNumber' => 1]
-            );
-        }
+            foreach (array_slice($rucs, 0, 5) as $ruc) {
+                $reqs[] = $this->client->configurePoolRequest($pool->as('ruc:'.$ruc))
+                    ->get('https://eap.oece.gob.pe/perfilprov-bus/1.0/tarjetas', [
+                        'searchText' => $ruc,
+                        'pageSize' => 5,
+                        'pageNumber' => 1,
+                    ]);
+            }
 
-        $dependientes = Utils::settle($segundaFase)->wait();
+            return $reqs;
+        });
 
         $this->intentar($fuentes['seace'], function () use ($ssiBase, $dependientes) {
             $url = "{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH";
-            $rows = $this->client->json($dependientes['seace']['value'] ?? null);
+            $rows = $this->client->json($dependientes['seace'] ?? null);
 
             return [
                 'via' => 'SSI del MEF · sección SEACE',
@@ -198,7 +230,7 @@ class ProyectoConsulta
 
         $this->intentar($fuentes['control'], function () use ($respuestas) {
             $url = 'https://appbp.contraloria.gob.pe/BuscadorCGR/Informes/BusquedaInformesCGR.ashx';
-            $rows = $this->client->json($respuestas['control']['value'] ?? null);
+            $rows = $this->client->json($respuestas['control'] ?? null);
             $validRows = $this->lista($rows, ['NumeroInforme', 'Descripcion', 'FechaPublicacion']);
             $normalizePdf = static function ($raw): ?string {
                 if (! is_string($raw) || trim($raw) === '') {
@@ -244,7 +276,7 @@ class ProyectoConsulta
                 $url = 'https://eap.oece.gob.pe/perfilprov-bus/1.0/tarjetas';
                 $datos = [];
                 foreach (array_slice($rucs, 0, 5) as $ruc) {
-                    $rows = $this->client->json($dependientes['ruc:'.$ruc]['value'] ?? null);
+                    $rows = $this->client->json($dependientes['ruc:'.$ruc] ?? null);
                     if (($rows['resultadoT01']['codigo'] ?? null) !== '00' || ! is_array($rows['tarjetasProvT01'] ?? null)) {
                         throw new RuntimeException('El buscador de proveedores no devolvió el formato esperado.');
                     }
@@ -320,7 +352,7 @@ class ProyectoConsulta
             'fuentes' => $fuentes,
         ];
 
-        Cache::put($cacheKey, $result, $conDatos > 0 ? (int) config('proyectos.cache_segundos', 900) : 60);
+        Cache::put($cacheKey, $result, $conDatos > 0 ? $this->cacheTtlSegundos() : 60);
 
         return $result;
     }
@@ -333,12 +365,21 @@ class ProyectoConsulta
         $year = $anioInfo['year'];
 
         $cacheKey = "presupuesto:v3:{$cui}:{$year}:{$source}";
-        if (! $refresh && ($cached = Cache::get($cacheKey)) !== null) {
+        $cooldownKey = "presupuesto:refresh_cooldown:{$cui}:{$year}";
+        $cached = Cache::get($cacheKey);
+        if ($cached !== null && (! $refresh || Cache::has($cooldownKey))) {
             $cached['desde_cache'] = true;
             $cached['anio_detectado_automaticamente'] = $anioInfo['automatico'];
             $cached['anio_origen'] = $anioInfo['origen'];
 
             return $cached;
+        }
+
+        if ($refresh) {
+            $cooldownSeconds = max(0, (int) config('proyectos.refresh_cooldown_segundos', 60));
+            if ($cooldownSeconds > 0) {
+                Cache::put($cooldownKey, true, $cooldownSeconds);
+            }
         }
 
         $base = config('proyectos.fuentes.presupuesto') + [
@@ -395,10 +436,15 @@ class ProyectoConsulta
         Cache::put(
             $cacheKey,
             $payload,
-            $presupuesto['datos'] !== [] ? (int) config('proyectos.cache_segundos', 900) : 60
+            $presupuesto['datos'] !== [] ? $this->cacheTtlSegundos() : 60
         );
 
         return $payload;
+    }
+
+    private function cacheTtlSegundos(): int
+    {
+        return min(86400, max(60, (int) config('proyectos.cache_segundos', 86400)));
     }
 
     /**
@@ -495,7 +541,7 @@ class ProyectoConsulta
         Cache::put(
             $cacheKey,
             $result,
-            $resolvedYear !== null ? (int) config('proyectos.cache_segundos', 900) : 60
+            $resolvedYear !== null ? $this->cacheTtlSegundos() : 60
         );
 
         return $result;

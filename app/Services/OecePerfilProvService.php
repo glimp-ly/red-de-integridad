@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -52,9 +55,10 @@ class OecePerfilProvService
      * Consulta y devuelve los datos estructurados del proveedor para un CUI/RUC.
      *
      * @param string $cui
-     * @return array{success:bool,message:string,data?:array}
+     * @param bool $refresh
+     * @return array{success:bool,message:string,data?:array,desde_cache?:bool}
      */
-    public function consultarPorCui(string $cui): array
+    public function consultarPorCui(string $cui, bool $refresh = false): array
     {
         $cui = trim($cui);
 
@@ -66,6 +70,13 @@ class OecePerfilProvService
             ];
         }
 
+        $cacheKey = 'oece:proveedor:v1:' . strtolower($cui);
+        if (!$refresh && ($cached = Cache::get($cacheKey)) !== null) {
+            $cached['desde_cache'] = true;
+            return $cached;
+        }
+
+        $cacheTtl = min(86400, max(60, (int) config('services.oece.cache_ttl', 86400)));
         $safeCui = rawurlencode($cui);
         $fichaJson = null;
         $proveedor = null;
@@ -143,23 +154,17 @@ class OecePerfilProvService
                                             $fj = $ficha2->json();
                                             $prov2 = $fj['proveedorT01'] ?? null;
                                             if (is_array($prov2) && (!empty($prov2['nomRzsProv']) || !empty($prov2['numRuc']))) {
-                                                $resumen2 = null;
-                                                try {
-                                                    $rr = $this->http(18, 0)->get("{$this->baseUrlCns}/ficha/{$safeCodigo}/resumen");
-                                                    if ($rr->successful()) $resumen2 = $rr->json();
-                                                } catch (\Throwable $e) {}
-                                                $grupos2 = null;
-                                                try {
-                                                    $gg = $this->http(15, 0)->get("{$this->baseUrlCns}/smv/{$safeCodigo}/grupos");
-                                                    if ($gg->successful()) $grupos2 = $gg->json();
-                                                } catch (\Throwable $e) {}
+                                                [$resumen2, $grupos2] = $this->fetchResumenYGrupos($safeCodigo);
                                                 $data2 = $this->buildData($codigo, $prov2, $fj, $resumen2, $grupos2);
                                                 $data2['tipo_resultado'] = 'ficha';
-                                                return [
+                                                $payload = [
                                                     'success' => true,
                                                     'message' => 'Consulta realizada correctamente.',
                                                     'data' => $data2,
+                                                    'desde_cache' => false,
                                                 ];
+                                                Cache::put($cacheKey, $payload, $cacheTtl);
+                                                return $payload;
                                             }
                                         }
                                     } catch (\Throwable $e) {
@@ -168,7 +173,7 @@ class OecePerfilProvService
                                 }
                             }
 
-                            return [
+                            $payload = [
                                 'success' => true,
                                 'message' => 'Se encontraron proveedores relacionados a la búsqueda.',
                                 'data' => [
@@ -176,7 +181,10 @@ class OecePerfilProvService
                                     'tipo_resultado' => 'lista',
                                     'proveedores' => $proveedores,
                                 ],
+                                'desde_cache' => false,
                             ];
+                            Cache::put($cacheKey, $payload, $cacheTtl);
+                            return $payload;
                         }
                     } elseif ($searchResponse->serverError()) {
                         $huboErrorRemoto = true;
@@ -194,52 +202,30 @@ class OecePerfilProvService
                 }
 
                 Log::info('OECE proveedor no encontrado', ['cui' => $cui]);
-                return [
+                $notFound = [
                     'success' => false,
                     'message' => "No se encontró un proveedor en OECE para el identificador '{$cui}'.",
+                    'desde_cache' => false,
                 ];
+                Cache::put($cacheKey, $notFound, min(600, $cacheTtl));
+                return $notFound;
             }
 
-            // 2) Resumen (SUNAT, conformación, antecedentes)
-            $resumen = null;
-            try {
-                $resumenResponse = $this->http(20, 1)
-                    ->get("{$this->baseUrlCns}/ficha/{$safeCui}/resumen");
+            // 2) Resumen y Grupos económicos SMV en paralelo
+            [$resumen, $grupos] = $this->fetchResumenYGrupos($safeCui);
 
-                if ($resumenResponse->successful()) {
-                    $resumen = $resumenResponse->json();
-                } else {
-                    Log::warning('OECE resumen HTTP error', [
-                        'cui' => $cui,
-                        'status' => $resumenResponse->status(),
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                Log::warning('OECE resumen exception: ' . $e->getMessage(), ['cui' => $cui]);
-            }
-
-            // 3) Grupos económicos SMV (opcional)
-            $grupos = null;
-            try {
-                $gruposResponse = $this->http(15, 0)
-                    ->get("{$this->baseUrlCns}/smv/{$safeCui}/grupos");
-
-                if ($gruposResponse->successful()) {
-                    $grupos = $gruposResponse->json();
-                }
-            } catch (\Throwable $e) {
-                Log::warning('OECE grupos exception: ' . $e->getMessage(), ['cui' => $cui]);
-            }
-
-            // 4) Construir estructura limpia
+            // 3) Construir estructura limpia
             $data = $this->buildData($cui, $proveedor, is_array($fichaJson) ? $fichaJson : [], $resumen, $grupos);
             $data['tipo_resultado'] = 'ficha';
 
-            return [
+            $payload = [
                 'success' => true,
                 'message' => 'Consulta realizada correctamente.',
                 'data' => $data,
+                'desde_cache' => false,
             ];
+            Cache::put($cacheKey, $payload, $cacheTtl);
+            return $payload;
         } catch (\Throwable $e) {
             Log::error('OECE scraping exception: ' . $e->getMessage(), ['cui' => $cui]);
             return [
@@ -247,6 +233,54 @@ class OecePerfilProvService
                 'message' => 'El servidor oficial de OECE no respondió en este momento. Intenta nuevamente o consulta en apps.oece.gob.pe.',
             ];
         }
+    }
+
+    /**
+     * Consulta /resumen y /smv/.../grupos en paralelo mediante Http::pool().
+     *
+     * @return array{0:?array,1:?array}
+     */
+    protected function fetchResumenYGrupos(string $safeId): array
+    {
+        $caBundle = config('proyectos.ca_bundle');
+        $headers = $this->headers;
+        $verifyOpt = (is_string($caBundle) && $caBundle !== '' && is_file($caBundle))
+            ? ['verify' => $caBundle]
+            : [];
+
+        $responses = Http::pool(function (Pool $pool) use ($safeId, $headers, $verifyOpt) {
+            $resumenReq = $pool->as('resumen')->withHeaders($headers)->connectTimeout(10)->timeout(18);
+            $gruposReq = $pool->as('grupos')->withHeaders($headers)->connectTimeout(10)->timeout(15);
+            if ($verifyOpt !== []) {
+                $resumenReq = $resumenReq->withOptions($verifyOpt);
+                $gruposReq = $gruposReq->withOptions($verifyOpt);
+            }
+
+            return [
+                $resumenReq->get("{$this->baseUrlCns}/ficha/{$safeId}/resumen"),
+                $gruposReq->get("{$this->baseUrlCns}/smv/{$safeId}/grupos"),
+            ];
+        });
+
+        $resumen = null;
+        $resResp = $responses['resumen'] ?? null;
+        if ($resResp instanceof Response && $resResp->successful()) {
+            $json = $resResp->json();
+            if (is_array($json)) {
+                $resumen = $json;
+            }
+        }
+
+        $grupos = null;
+        $grpResp = $responses['grupos'] ?? null;
+        if ($grpResp instanceof Response && $grpResp->successful()) {
+            $json = $grpResp->json();
+            if (is_array($json)) {
+                $grupos = $json;
+            }
+        }
+
+        return [$resumen, $grupos];
     }
 
     protected function buildData(string $cui, ?array $proveedor, array $fichaJson, ?array $resumen, ?array $grupos): array

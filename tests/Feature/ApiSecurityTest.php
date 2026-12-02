@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\InfobrasScraperService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -128,4 +129,57 @@ test('filtra URLs inseguras o fuera de gob.pe en PDFs de Contraloría', function
     $this->getJson('/api/proyectos/2069706?year=2025')->assertOk()
         ->assertJsonPath('fuentes.control.datos.0.pdf_informe', null)
         ->assertJsonPath('fuentes.control.datos.0.pdf_resumen', null);
+});
+
+test('cachea respuestas de OECE e INFOBRAS evitando peticiones repetidas al portal externo', function () {
+    Http::fake([
+        '*perfilprov-bus/1.0/ficha/20481446326' => Http::response([
+            'dataInfo' => ['updatedTo' => '2026-12-01'],
+            'proveedorT01' => [
+                'codProv' => '20481446326',
+                'numRuc' => '20481446326',
+                'nomRzsProv' => 'EMPRESA CACHEADA SAC',
+                'esHabilitado' => true,
+                'esAptoContratar' => true,
+            ],
+        ]),
+        '*ficha-proveedor-cns/1.0/ficha/20481446326/resumen' => Http::response([]),
+        '*ficha-proveedor-cns/1.0/smv/20481446326/grupos' => Http::response([]),
+        '*infobras.contraloria.gob.pe/*' => Http::response([
+            'Code' => 0,
+            'Result' => [],
+        ]),
+    ]);
+
+    $this->getJson('/oece/proveedor/20481446326')->assertOk()
+        ->assertJsonPath('desde_cache', false)
+        ->assertJsonPath('data.proveedor.razon_social', 'EMPRESA CACHEADA SAC');
+
+    $enviosDespuesPrimero = count(Http::recorded());
+
+    $this->getJson('/oece/proveedor/20481446326')->assertOk()
+        ->assertJsonPath('desde_cache', true);
+
+    expect(count(Http::recorded()))->toBe($enviosDespuesPrimero);
+
+    $this->mock(InfobrasScraperService::class, function ($mock) {
+        $mock->shouldReceive('consultarPorCui')
+            ->once()
+            ->with('2234270', ['page' => 1, 'page_size' => 20])
+            ->andReturn([
+                'cui' => '2234270',
+                'status' => 'not_found',
+                'http_code' => 200,
+                'total' => 0,
+                'data' => [],
+                'message' => 'Sin obras.',
+            ]);
+    });
+
+    $this->getJson('/api/infobras/cui/2234270')->assertOk()
+        ->assertJsonPath('desde_cache', false)
+        ->assertJsonPath('status', 'not_found');
+
+    $this->getJson('/api/infobras/cui/2234270')->assertOk()
+        ->assertJsonPath('desde_cache', true);
 });

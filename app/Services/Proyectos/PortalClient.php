@@ -11,10 +11,29 @@ class PortalClient
 {
     public function request(bool $acceptJson = true, array $options = [], ?int $timeout = null): PendingRequest
     {
-        $request = ($acceptJson
+        $request = $acceptJson
             ? Http::acceptJson()
-            : Http::withHeaders(['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'])
-        )
+            : Http::withHeaders(['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8']);
+
+        return $this->configureCommonOptions($request, $options, $timeout);
+    }
+
+    public function configurePoolRequest(
+        PendingRequest $request,
+        bool $acceptJson = true,
+        array $options = [],
+        ?int $timeout = null
+    ): PendingRequest {
+        $request = $acceptJson
+            ? $request->acceptJson()
+            : $request->withHeaders(['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8']);
+
+        return $this->configureCommonOptions($request, $options, $timeout);
+    }
+
+    private function configureCommonOptions(PendingRequest $request, array $options = [], ?int $timeout = null): PendingRequest
+    {
+        $request = $request
             ->withUserAgent('Mozilla/5.0 (compatible; RedIntegridadLambayeque/1.0)')
             ->connectTimeout(5)
             ->timeout($timeout ?? (int) config('proyectos.timeout', 12));

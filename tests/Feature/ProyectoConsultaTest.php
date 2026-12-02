@@ -441,3 +441,35 @@ test('usa el año actual como respaldo si Datos Abiertos del MEF falla al detect
         ->assertJsonPath('anio_detectado_automaticamente', true)
         ->assertJsonPath('anio_origen', 'anio_actual');
 });
+
+test('acota la cache a 24 horas maximo y aplica cooldown contra abuso de refresh=1', function () {
+    expect(config('proyectos.cache_segundos'))->toBeLessThanOrEqual(86400);
+    expect(config('services.infobras.cache_ttl'))->toBeLessThanOrEqual(86400);
+    expect(config('services.oece.cache_ttl'))->toBeLessThanOrEqual(86400);
+
+    Http::fake([
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::response([[
+            'CODIGO_UNICO' => 2000028,
+            'NOMBRE_INVERSION' => 'OBRA CON COOLDOWN',
+            'ESTADO' => 'ACTIVO',
+            'COSTO_ACTUALIZADO' => 50000,
+        ]]),
+        '*traeDevengSSI' => Http::response([]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2000028?year=2026')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+
+    // Primer refresh=1 sí actualiza en vivo y activa el cooldown
+    $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', false);
+
+    // Un segundo refresh=1 inmediato queda cubierto por cooldown y responde desde caché
+    $this->getJson('/api/proyectos/2000028?year=2026&refresh=1')->assertOk()
+        ->assertJsonPath('desde_cache', true);
+});
