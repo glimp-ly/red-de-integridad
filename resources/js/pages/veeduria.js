@@ -796,57 +796,86 @@ document.addEventListener('DOMContentLoaded', () => {
             seaceMapInstance = null;
         }
 
-        const wrap = el('div', undefined, 'seace-mapa-wrap');
-        wrap.style.marginTop = '14px';
-        wrap.style.marginBottom = '10px';
+        // ── Etiqueta discreta sobre el mapa ──────────────────────────────
+        const label = el(
+            'p',
+            ubi.exacta ? `Ubicación del proyecto · ${ubi.label}` : `Ubicación referencial · ${ubi.label}`,
+            'veeduria-note'
+        );
+        label.style.cssText = 'margin-top:14px;margin-bottom:6px;color:#7a9a8a;font-size:11px;letter-spacing:0.02em;';
 
-        const title = el('p', ubi.exacta
-            ? `Ubicación del proyecto (${ubi.label}):`
-            : `Ubicación referencial en ${ubi.label} (capital departamental):`, 'veeduria-note');
-        title.style.marginBottom = '8px';
-
+        // ── Contenedor del mapa ───────────────────────────────────────────
         const mapDiv = document.createElement('div');
         mapDiv.id = 'seace-mapa';
-        mapDiv.style.width = '100%';
-        mapDiv.style.height = '300px';
-        mapDiv.style.borderRadius = '8px';
-        mapDiv.style.border = '1px solid #d6e2dc';
-        mapDiv.style.zIndex = '1';
+        mapDiv.style.cssText = [
+            'width:100%',
+            'height:280px',
+            'border-radius:10px',
+            'overflow:hidden',
+            'border:1px solid #dde8e2',
+            'box-shadow:0 2px 12px rgba(42,96,73,0.08)',
+            'margin-bottom:10px',
+        ].join(';');
 
-        wrap.append(title, mapDiv);
-        body.append(wrap);
+        body.append(label, mapDiv);
 
+        // ── Mapa Leaflet ──────────────────────────────────────────────────
         seaceMapInstance = window.L.map(mapDiv, {
             center: [ubi.lat, ubi.lon],
             zoom: ubi.zoom,
             zoomControl: true,
             scrollWheelZoom: false,
+            attributionControl: true,
         });
+
         window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 18,
+            maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(seaceMapInstance);
 
-        const marker = window.L.marker([ubi.lat, ubi.lon]).addTo(seaceMapInstance);
-        const popupEl = document.createElement('div');
-        const pTitle = document.createElement('strong');
-        pTitle.textContent = fullData.proyecto?.nombre || `CUI ${fullData.cui}`;
-        popupEl.append(pTitle);
-        if (fullData.proyecto?.entidad) {
-            const pEnt = document.createElement('div');
-            pEnt.style.marginTop = '4px';
-            pEnt.style.fontSize = '12px';
-            pEnt.textContent = fullData.proyecto.entidad;
-            popupEl.append(pEnt);
-        }
-        const pLoc = document.createElement('div');
-        pLoc.style.marginTop = '4px';
-        pLoc.style.fontSize = '12px';
-        pLoc.style.color = '#526960';
-        pLoc.textContent = `CUI ${fullData.cui} · ${ubi.label}`;
-        popupEl.append(pLoc);
+        // ── Marcador SVG custom ───────────────────────────────────────────
+        const markerHtml = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="38" viewBox="0 0 26 38">
+                <path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 25 13 25S26 22.75 26 13C26 5.82 20.18 0 13 0z"
+                      fill="#2a6049" stroke="rgba(255,255,255,0.7)" stroke-width="1.5"/>
+                <circle cx="13" cy="13" r="5.5" fill="#fff"/>
+            </svg>`;
+        const markerIcon = window.L.divIcon({
+            html: markerHtml,
+            className: '',
+            iconSize: [26, 38],
+            iconAnchor: [13, 38],
+            popupAnchor: [0, -40],
+        });
 
-        marker.bindPopup(popupEl).openPopup();
+        const marker = window.L.marker([ubi.lat, ubi.lon], { icon: markerIcon }).addTo(seaceMapInstance);
+
+        // ── Popup limpio ──────────────────────────────────────────────────
+        const nombre = fullData.proyecto?.nombre || `CUI ${fullData.cui}`;
+        const entidad = fullData.proyecto?.entidad || '';
+
+        const popup = document.createElement('div');
+        popup.style.cssText = 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:2px 0;min-width:160px;max-width:240px;';
+
+        const popupNombre = document.createElement('div');
+        popupNombre.style.cssText = 'font-size:12px;font-weight:600;color:#1a3a2a;line-height:1.4;margin-bottom:4px;';
+        popupNombre.textContent = nombre;
+        popup.append(popupNombre);
+
+        if (entidad) {
+            const popupEnt = document.createElement('div');
+            popupEnt.style.cssText = 'font-size:11px;color:#526960;margin-bottom:5px;';
+            popupEnt.textContent = entidad;
+            popup.append(popupEnt);
+        }
+
+        const popupCui = document.createElement('div');
+        popupCui.style.cssText = 'font-size:10px;color:#9ab5aa;border-top:1px solid #e8f0ec;padding-top:4px;margin-top:2px;';
+        popupCui.textContent = `CUI ${fullData.cui}${ubi.exacta ? '' : ' · referencial'}`;
+        popup.append(popupCui);
+
+        marker.bindPopup(popup, { maxWidth: 260, className: 'seace-popup' }).openPopup();
+
         setTimeout(() => seaceMapInstance && seaceMapInstance.invalidateSize(), 100);
     }
 
