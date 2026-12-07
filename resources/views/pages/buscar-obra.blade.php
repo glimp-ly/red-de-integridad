@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Consulta de inversiones · Red de Integridad Lambayeque</title>
+    <link rel="stylesheet" href="{{ asset('integridad/leaflet.css') }}">
     <style>
         :root {
             font-family: system-ui, -apple-system, sans-serif;
@@ -67,6 +68,7 @@
         .meta { font-size: 12px; color: var(--muted); margin: 0; }
         a.source { color: var(--brand); font-weight: 600; font-size: 13px; text-decoration: none; }
         a.source:hover { text-decoration: underline; }
+        #mapa { width: 100%; height: 340px; border-radius: 6px; border: 1px solid var(--border); margin-top: 10px; z-index: 1; }
     </style>
 </head>
 <body>
@@ -109,9 +111,16 @@
 
     <p id="estado" class="status-line" aria-live="polite"></p>
     <section id="proyecto" class="panel" hidden></section>
+    <section id="mapa-panel" class="panel" hidden>
+        <div class="eyebrow">Geolocalización referencial</div>
+        <h2>Ubicación del proyecto</h2>
+        <p id="mapa-nota" class="note"></p>
+        <div id="mapa"></div>
+    </section>
     <section id="presupuesto-detalle" class="panel" hidden></section>
     <section id="fuentes" class="grid"></section>
 </main>
+<script src="{{ asset('integridad/leaflet.js') }}"></script>
 <script>
 const states = {
     ok: 'Disponible',
@@ -279,6 +288,7 @@ document.getElementById('buscador').addEventListener('submit', async e => {
         : 'Consultando Consulta Amigable y portales públicos…';
     grid.replaceChildren();
     project.hidden = true;
+    document.getElementById('mapa-panel').hidden = true;
     detail.hidden = true;
 
     const params = new URLSearchParams({ year, source, refresh });
@@ -311,6 +321,7 @@ document.getElementById('buscador').addEventListener('submit', async e => {
         );
         project.hidden = false;
 
+        renderMapa(data);
         renderPresupuestoDetalle(data.fuentes?.presupuesto);
 
         status.textContent = data.resultado === 'sin_datos_confirmados'
@@ -358,6 +369,131 @@ document.getElementById('buscador').addEventListener('submit', async e => {
         button.disabled = false;
     }
 });
+
+const DEPT_COORDS = {
+    AMAZONAS: [-6.2317, -77.8690, 'Amazonas'],
+    ANCASH: [-9.5261, -77.5288, 'Áncash'],
+    APURIMAC: [-13.6339, -72.8814, 'Apurímac'],
+    AREQUIPA: [-16.4090, -71.5375, 'Arequipa'],
+    AYACUCHO: [-13.1631, -74.2236, 'Ayacucho'],
+    CAJAMARCA: [-7.1617, -78.5128, 'Cajamarca'],
+    CALLAO: [-12.0566, -77.1181, 'Callao'],
+    CUSCO: [-13.5319, -71.9675, 'Cusco'],
+    HUANCAVELICA: [-12.7862, -74.9764, 'Huancavelica'],
+    HUANUCO: [-9.9306, -76.2422, 'Huánuco'],
+    ICA: [-14.0678, -75.7286, 'Ica'],
+    JUNIN: [-12.0651, -75.2049, 'Junín'],
+    'LA LIBERTAD': [-8.1116, -79.0288, 'La Libertad'],
+    LAMBAYEQUE: [-6.7714, -79.8409, 'Lambayeque'],
+    LIMA: [-12.0464, -77.0428, 'Lima'],
+    LORETO: [-3.7491, -73.2538, 'Loreto'],
+    'MADRE DE DIOS': [-12.5933, -69.1891, 'Madre de Dios'],
+    MOQUEGUA: [-17.1933, -70.9356, 'Moquegua'],
+    PASCO: [-10.6836, -76.2567, 'Pasco'],
+    PIURA: [-5.1945, -80.6328, 'Piura'],
+    PUNO: [-15.8402, -70.0219, 'Puno'],
+    'SAN MARTIN': [-6.0342, -76.9717, 'San Martín'],
+    TACNA: [-18.0146, -70.2536, 'Tacna'],
+    TUMBES: [-3.5669, -80.4515, 'Tumbes'],
+    UCAYALI: [-8.3791, -74.5539, 'Ucayali'],
+};
+
+let proyectoMap = null;
+let proyectoLayer = null;
+
+function normalizarGeo(texto) {
+    if (!texto) return '';
+    return String(texto)
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9 ]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function resolverUbicacionProyecto(data) {
+    const p = data.proyecto || {};
+    const lat = Number(p.lat ?? p.latitud);
+    const lon = Number(p.lon ?? p.lng ?? p.longitud);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0) {
+        return { lat, lon, zoom: 13, label: p.departamento || 'Ubicación exacta', exacta: true };
+    }
+
+    const candidatos = [p.departamento, p.nombre, p.entidad].map(normalizarGeo).filter(Boolean);
+    for (const texto of candidatos) {
+        if (DEPT_COORDS[texto]) {
+            const [dLat, dLon, label] = DEPT_COORDS[texto];
+            return { lat: dLat, lon: dLon, zoom: 9, label, exacta: false };
+        }
+        for (const [key, [dLat, dLon, label]] of Object.entries(DEPT_COORDS)) {
+            if (texto.includes(key)) {
+                return { lat: dLat, lon: dLon, zoom: 9, label, exacta: false };
+            }
+        }
+    }
+    return null;
+}
+
+function renderMapa(data) {
+    const panel = document.getElementById('mapa-panel');
+    const nota = document.getElementById('mapa-nota');
+    if (typeof L === 'undefined') {
+        panel.hidden = true;
+        return;
+    }
+
+    const ubi = resolverUbicacionProyecto(data);
+    if (!ubi) {
+        panel.hidden = true;
+        return;
+    }
+
+    nota.textContent = ubi.exacta
+        ? `Ubicación registrada: ${ubi.label}.`
+        : `Ubicación referencial en el departamento de ${ubi.label} (capital departamental).`;
+
+    panel.hidden = false;
+
+    if (!proyectoMap) {
+        proyectoMap = L.map('mapa', {
+            center: [ubi.lat, ubi.lon],
+            zoom: ubi.zoom,
+            zoomControl: true,
+            scrollWheelZoom: false,
+        });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).addTo(proyectoMap);
+        proyectoLayer = L.layerGroup().addTo(proyectoMap);
+    }
+
+    proyectoLayer.clearLayers();
+    const marker = L.marker([ubi.lat, ubi.lon]).addTo(proyectoLayer);
+
+    const popupEl = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = data.proyecto?.nombre || `CUI ${data.cui}`;
+    popupEl.append(title);
+    if (data.proyecto?.entidad) {
+        const ent = document.createElement('div');
+        ent.style.marginTop = '4px';
+        ent.style.fontSize = '12px';
+        ent.textContent = data.proyecto.entidad;
+        popupEl.append(ent);
+    }
+    const loc = document.createElement('div');
+    loc.style.marginTop = '4px';
+    loc.style.fontSize = '12px';
+    loc.style.color = '#526960';
+    loc.textContent = `CUI ${data.cui} · ${ubi.label}`;
+    popupEl.append(loc);
+
+    marker.bindPopup(popupEl).openPopup();
+    proyectoMap.setView([ubi.lat, ubi.lon], ubi.zoom);
+    setTimeout(() => proyectoMap.invalidateSize(), 50);
+}
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('year')) document.getElementById('year').value = qs.get('year');

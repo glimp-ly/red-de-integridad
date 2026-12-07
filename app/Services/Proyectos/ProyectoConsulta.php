@@ -221,9 +221,10 @@ class ProyectoConsulta
         )));
 
         $codSnip = ($inversion['COD_SNIP'] ?? '') !== '' ? (string) $inversion['COD_SNIP'] : '0';
-        $dependientes = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $codSnip, $rucs) {
+        $seaceTimeout = max(15, (int) config('proyectos.seace_timeout', 45));
+        $dependientes = Http::pool(function (Pool $pool) use ($ssiBase, $cui, $codSnip, $rucs, $seaceTimeout) {
             $reqs = [
-                $this->client->configurePoolRequest($pool->as('seace'), true, ['proxy' => config('proyectos.ssi_proxy')])
+                $this->client->configurePoolRequest($pool->as('seace'), true, ['proxy' => config('proyectos.ssi_proxy')], $seaceTimeout)
                     ->asForm()
                     ->post("{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH", [
                         'id' => $cui,
@@ -244,19 +245,36 @@ class ProyectoConsulta
             return $reqs;
         });
 
-        $this->intentar($fuentes['seace'], function () use ($ssiBase, $dependientes) {
+        $this->intentar($fuentes['seace'], function () use ($ssiBase, $dependientes, $codSnip, $inversion) {
             $url = "{$ssiBase}/invierteWS/Ssi/traeContratoSeaceDWH";
             $rows = $this->client->json($dependientes['seace'] ?? null);
+
+            $contratos = $this->lista($rows, ['NUM_CONTRATO', 'NOM_CONTRATISTA', 'MTO_TOTAL']);
 
             return [
                 'via' => 'SSI del MEF · sección SEACE',
                 'consulta_url' => $url,
-                'mensaje' => 'Contratos asociados al CUI por el SSI; hasta 100 registros.',
+                'snip' => $codSnip !== '0' ? $codSnip : null,
+                'entidad' => $inversion['ENTIDAD'] ?? null,
+                'estado' => $codSnip === '0' ? 'requiere_vinculo' : 'pendiente',
+                'mensaje' => $codSnip === '0'
+                    ? 'El SSI-MEF no registra un código SNIP para este CUI, por lo que no es posible vincularlo a contratos SEACE.'
+                    : ($contratos === []
+                        ? 'SEACE no registra contratos suscritos para el código SNIP de este CUI. Esto no descarta procesos en curso sin contrato.'
+                        : 'Contratos suscritos en SEACE, vinculados al CUI por el código SNIP del SSI. Incluye documento oficial cuando está publicado.'),
                 'datos' => array_map(fn ($r) => [
-                    'numero_contrato' => $r['NUM_CONTRATO'] ?? null,
-                    'contratista' => $r['NOM_CONTRATISTA'] ?? null,
+                    'convocatoria' => $this->texto($r['COD_CONVOCATORIA'] ?? null),
+                    'nomenclatura' => $this->texto($r['NOMENCLATURA'] ?? null),
+                    'fecha_convocatoria' => $this->texto($r['FEC_CONVOCATORIA'] ?? null),
+                    'objeto' => $this->texto($r['OBJETO_CONTRATAC'] ?? null),
+                    'descripcion_proceso' => $this->texto($r['DES_PROCESO'] ?? null),
+                    'descripcion_item' => $this->texto($r['DES_ITEM'] ?? null),
+                    'numero_contrato' => $this->texto($r['NUM_CONTRATO'] ?? null),
+                    'contratista' => $this->texto($r['NOM_CONTRATISTA'] ?? null),
                     'monto_contrato_soles' => $this->numero($r['MTO_TOTAL'] ?? null),
-                ], array_slice($this->lista($rows, ['NUM_CONTRATO', 'NOM_CONTRATISTA', 'MTO_TOTAL']), 0, 100)),
+                    'fecha_suscripcion' => $this->texto($r['FEC_SUSCRIPCION'] ?? null),
+                    'url_contrato' => $this->urlHttps($r['URL_CONTRATO'] ?? null),
+                ], array_slice($contratos, 0, 100)),
             ];
         });
 
@@ -883,6 +901,32 @@ class ProyectoConsulta
     private function numero(mixed $value): ?float
     {
         return ConsultaAmigableService::sanitizeAmount($value);
+    }
+
+    private function texto(mixed $value): ?string
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+        $text = trim((string) $value);
+
+        return $text === '' ? null : $text;
+    }
+
+    private function urlHttps(mixed $value): ?string
+    {
+        $text = $this->texto($value);
+        if ($text === null) {
+            return null;
+        }
+        if (str_starts_with($text, '//')) {
+            $text = 'https:'.$text;
+        }
+        if (filter_var($text, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        return str_starts_with(strtolower($text), 'https://') ? $text : null;
     }
 
     private function porcentaje(mixed $value): ?float

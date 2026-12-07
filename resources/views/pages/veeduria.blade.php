@@ -5,6 +5,7 @@
 @section('meta_description', 'Veeduría ciudadana de la Red de Integridad Lambayeque: consulta obras e inversiones públicas por CUI en portales oficiales del MEF, INFOBRAS, OECE, SEACE y Contraloría.')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('integridad/leaflet.css') }}">
     @vite('resources/css/pages/style-veeduria.css')
 @endpush
 
@@ -167,7 +168,7 @@
                         <span class="veeduria-franja-icon"><i class="fas fa-coins" aria-hidden="true"></i></span>
                         <div>
                             <span class="veeduria-franja-kicker">01 · Presupuesto e Inversión</span>
-                            <h2 id="title-franja-proyectos">MEF — Consulta Amigable, SSI y SEACE</h2>
+                            <h2 id="title-franja-proyectos">MEF — Consulta Amigable y SSI</h2>
                         </div>
                     </div>
                     <span id="status-franja-proyectos" class="veeduria-badge badge-loading">En espera</span>
@@ -203,12 +204,26 @@
                 <div id="body-franja-oece" class="veeduria-franja-body"></div>
             </section>
 
+            <section id="franja-seace" class="veeduria-franja franja-seace" aria-labelledby="title-franja-seace">
+                <header class="veeduria-franja-head">
+                    <div class="veeduria-franja-title-group">
+                        <span class="veeduria-franja-icon"><i class="fas fa-file-contract" aria-hidden="true"></i></span>
+                        <div>
+                            <span class="veeduria-franja-kicker">04 · Contrataciones del Estado</span>
+                            <h2 id="title-franja-seace">SEACE — Procesos y Contratos Vinculados al CUI</h2>
+                        </div>
+                    </div>
+                    <span id="status-franja-seace" class="veeduria-badge badge-loading">En espera</span>
+                </header>
+                <div id="body-franja-seace" class="veeduria-franja-body"></div>
+            </section>
+
             <section id="franja-declaraciones" class="veeduria-franja franja-dji" aria-labelledby="title-franja-declaraciones">
                 <header class="veeduria-franja-head">
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-user-check" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">04 · Integridad</span>
+                            <span class="veeduria-franja-kicker">05 · Integridad</span>
                             <h2 id="title-franja-declaraciones">Contraloría — Declaraciones Juradas de Intereses (DJI)</h2>
                         </div>
                     </div>
@@ -222,7 +237,7 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-database" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">05 · Datos Abiertos</span>
+                            <span class="veeduria-franja-kicker">06 · Datos Abiertos</span>
                             <h2 id="title-franja-mef-api">MEF Datos Abiertos — Expedientes y Riesgos F12B</h2>
                         </div>
                     </div>
@@ -236,7 +251,7 @@
                     <div class="veeduria-franja-title-group">
                         <span class="veeduria-franja-icon"><i class="fas fa-universal-access" aria-hidden="true"></i></span>
                         <div>
-                            <span class="veeduria-franja-kicker">06 · Matriz de Seguimiento (Ley 32069 / A.120)</span>
+                            <span class="veeduria-franja-kicker">07 · Matriz de Seguimiento (Ley 32069 / A.120)</span>
                             <h2 id="title-franja-estandares">Estándares de Integridad y Accesibilidad</h2>
                         </div>
                     </div>
@@ -249,5 +264,6 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('integridad/leaflet.js') }}"></script>
     @vite('resources/js/pages/veeduria.js')
 @endpush
