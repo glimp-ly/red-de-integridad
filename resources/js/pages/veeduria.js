@@ -299,11 +299,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const controlCount = Array.isArray(data.fuentes?.control?.datos) ? data.fuentes.control.datos.length : 0;
+        const seaceFuente = data.fuentes?.seace;
+        const seaceResumen = seaceFuente?.estado === 'ok'
+            ? `${seaceCount} contrato(s) en SEACE`
+            : `SEACE: ${states[seaceFuente?.estado] || 'no disponible'}`;
         const origenPres = pres?.fallback_aplicado ? 'MEF SSI (respaldo)' : 'Consulta Amigable';
         const resumenLine = [
             `Fuente: ${origenPres}`,
             mefData?.estado ? `Estado SSI: ${mefData.estado}` : null,
-            `${seaceCount} contrato(s) en SEACE`,
+            seaceResumen,
             controlCount > 0 ? `${controlCount} informe(s) en Contraloría` : null,
         ].filter(Boolean).join(' · ');
         body.append(el('p', resumenLine, 'veeduria-meta'));
@@ -370,7 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const subGrid = el('div', null, 'veeduria-subcards-grid');
-        for (const id of ['mef', 'seace', 'control', 'cuaderno']) {
+        for (const id of ['mef', 'control', 'cuaderno']) {
             const f = data.fuentes?.[id];
             if (!f) continue;
 
@@ -515,6 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 list.append(card);
             }
 
+            appendSeaceMapa(body, fullData);
             const { actionsBar, morePanel } = buildExpandableSection(
                 'infobras',
                 [list],
@@ -582,7 +587,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     ),
                 ];
 
-                const { actionsBar, morePanel } = buildExpandableSection(
+                appendSeaceMapa(body, fullData);
+            const { actionsBar, morePanel } = buildExpandableSection(
                     'oece',
                     detailNodes,
                     [
@@ -714,6 +720,326 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         body.append(actionsBar);
         if (morePanel) body.append(morePanel);
+    }
+
+    const SEACE_DEPT_COORDS = {
+        AMAZONAS: [-6.2317, -77.8690, 'Amazonas'],
+        ANCASH: [-9.5261, -77.5288, 'Áncash'],
+        APURIMAC: [-13.6339, -72.8814, 'Apurímac'],
+        AREQUIPA: [-16.4090, -71.5375, 'Arequipa'],
+        AYACUCHO: [-13.1631, -74.2236, 'Ayacucho'],
+        CAJAMARCA: [-7.1617, -78.5128, 'Cajamarca'],
+        CALLAO: [-12.0566, -77.1181, 'Callao'],
+        CUSCO: [-13.5319, -71.9675, 'Cusco'],
+        HUANCAVELICA: [-12.7862, -74.9764, 'Huancavelica'],
+        HUANUCO: [-9.9306, -76.2422, 'Huánuco'],
+        ICA: [-14.0678, -75.7286, 'Ica'],
+        JUNIN: [-12.0651, -75.2049, 'Junín'],
+        'LA LIBERTAD': [-8.1116, -79.0288, 'La Libertad'],
+        LAMBAYEQUE: [-6.7714, -79.8409, 'Lambayeque'],
+        LIMA: [-12.0464, -77.0428, 'Lima'],
+        LORETO: [-3.7491, -73.2538, 'Loreto'],
+        'MADRE DE DIOS': [-12.5933, -69.1891, 'Madre de Dios'],
+        MOQUEGUA: [-17.1933, -70.9356, 'Moquegua'],
+        PASCO: [-10.6836, -76.2567, 'Pasco'],
+        PIURA: [-5.1945, -80.6328, 'Piura'],
+        PUNO: [-15.8402, -70.0219, 'Puno'],
+        'SAN MARTIN': [-6.0342, -76.9717, 'San Martín'],
+        TACNA: [-18.0146, -70.2536, 'Tacna'],
+        TUMBES: [-3.5669, -80.4515, 'Tumbes'],
+        UCAYALI: [-8.3791, -74.5539, 'Ucayali'],
+    };
+
+    let seaceMapInstance = null;
+
+    function normalizarGeo(texto) {
+        if (!texto) return '';
+        return String(texto)
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toUpperCase()
+            .replace(/[^A-Z0-9 ]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function resolverUbicacionProyecto(data) {
+        const p = data?.proyecto || {};
+        const lat = Number(p.lat ?? p.latitud);
+        const lon = Number(p.lon ?? p.lng ?? p.longitud);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0) {
+            return { lat, lon, zoom: 13, label: p.departamento || 'Ubicación exacta', exacta: true };
+        }
+
+        const candidatos = [p.departamento, p.nombre, p.entidad].map(normalizarGeo).filter(Boolean);
+        for (const texto of candidatos) {
+            if (SEACE_DEPT_COORDS[texto]) {
+                const [dLat, dLon, label] = SEACE_DEPT_COORDS[texto];
+                return { lat: dLat, lon: dLon, zoom: 9, label, exacta: false };
+            }
+            for (const [key, [dLat, dLon, label]] of Object.entries(SEACE_DEPT_COORDS)) {
+                if (texto.includes(key)) {
+                    return { lat: dLat, lon: dLon, zoom: 9, label, exacta: false };
+                }
+            }
+        }
+        return null;
+    }
+
+    function appendSeaceMapa(body, fullData) {
+        if (typeof window.L === 'undefined' || !fullData) return;
+        const ubi = resolverUbicacionProyecto(fullData);
+        if (!ubi) return;
+
+        if (seaceMapInstance) {
+            seaceMapInstance.remove();
+            seaceMapInstance = null;
+        }
+
+        // ── Etiqueta discreta sobre el mapa ──────────────────────────────
+        const label = el(
+            'p',
+            ubi.exacta ? `Ubicación del proyecto · ${ubi.label}` : `Ubicación referencial · ${ubi.label}`,
+            'veeduria-note'
+        );
+        label.style.cssText = 'margin-top:14px;margin-bottom:6px;color:#7a9a8a;font-size:11px;letter-spacing:0.02em;';
+
+        // ── Contenedor del mapa ───────────────────────────────────────────
+        const mapDiv = document.createElement('div');
+        mapDiv.id = 'seace-mapa';
+        mapDiv.style.cssText = [
+            'width:100%',
+            'height:280px',
+            'border-radius:10px',
+            'overflow:hidden',
+            'border:1px solid #dde8e2',
+            'box-shadow:0 2px 12px rgba(42,96,73,0.08)',
+            'margin-bottom:10px',
+        ].join(';');
+
+        body.append(label, mapDiv);
+
+        // ── Mapa Leaflet ──────────────────────────────────────────────────
+        seaceMapInstance = window.L.map(mapDiv, {
+            center: [ubi.lat, ubi.lon],
+            zoom: ubi.zoom,
+            zoomControl: true,
+            scrollWheelZoom: false,
+            attributionControl: true,
+        });
+
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).addTo(seaceMapInstance);
+
+        // ── Marcador SVG custom ───────────────────────────────────────────
+        const markerHtml = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="38" viewBox="0 0 26 38">
+                <path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 25 13 25S26 22.75 26 13C26 5.82 20.18 0 13 0z"
+                      fill="#2a6049" stroke="rgba(255,255,255,0.7)" stroke-width="1.5"/>
+                <circle cx="13" cy="13" r="5.5" fill="#fff"/>
+            </svg>`;
+        const markerIcon = window.L.divIcon({
+            html: markerHtml,
+            className: '',
+            iconSize: [26, 38],
+            iconAnchor: [13, 38],
+            popupAnchor: [0, -40],
+        });
+
+        const marker = window.L.marker([ubi.lat, ubi.lon], { icon: markerIcon }).addTo(seaceMapInstance);
+
+        // ── Popup limpio ──────────────────────────────────────────────────
+        const nombre = fullData.proyecto?.nombre || `CUI ${fullData.cui}`;
+        const entidad = fullData.proyecto?.entidad || '';
+
+        const popup = document.createElement('div');
+        popup.style.cssText = 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:2px 0;min-width:160px;max-width:240px;';
+
+        const popupNombre = document.createElement('div');
+        popupNombre.style.cssText = 'font-size:12px;font-weight:600;color:#1a3a2a;line-height:1.4;margin-bottom:4px;';
+        popupNombre.textContent = nombre;
+        popup.append(popupNombre);
+
+        if (entidad) {
+            const popupEnt = document.createElement('div');
+            popupEnt.style.cssText = 'font-size:11px;color:#526960;margin-bottom:5px;';
+            popupEnt.textContent = entidad;
+            popup.append(popupEnt);
+        }
+
+        const popupCui = document.createElement('div');
+        popupCui.style.cssText = 'font-size:10px;color:#9ab5aa;border-top:1px solid #e8f0ec;padding-top:4px;margin-top:2px;';
+        popupCui.textContent = `CUI ${fullData.cui}${ubi.exacta ? '' : ' · referencial'}`;
+        popup.append(popupCui);
+
+        marker.bindPopup(popup, { maxWidth: 260, className: 'seace-popup' }).openPopup();
+
+        setTimeout(() => seaceMapInstance && seaceMapInstance.invalidateSize(), 100);
+    }
+
+    function renderFranjaSeace(fuente, fullData = null) {
+        const portalUrl = 'https://prod2.seace.gob.pe/seacebus-uiwd-pub/buscadorPublico/buscadorPublico.xhtml';
+        const url = fuente?.url || portalUrl;
+        const estado = fuente?.estado || 'sin_resultados';
+        const rows = Array.isArray(fuente?.datos) ? fuente.datos : [];
+
+        if (!fuente) {
+            const body = setFranjaState('seace', 'No consultado', 'warn');
+            body.replaceChildren(el(
+                'p',
+                'La respuesta no incluyó datos de SEACE. Vuelve a consultar marcando "Actualizar" para obtenerlos.',
+                'veeduria-note'
+            ));
+            const { actionsBar } = buildExpandableSection(
+                'seace',
+                [],
+                [extLink('Abrir buscador oficial SEACE', url)]
+            );
+            body.append(actionsBar);
+            return;
+        }
+
+        if (estado === 'ok' && rows.length > 0) {
+            const body = setFranjaState('seace', `${rows.length} contrato(s)`, 'ok');
+            body.replaceChildren();
+
+            const procesos = new Map();
+            let montoTotal = 0;
+            for (const row of rows) {
+                const key = row.nomenclatura
+                    || (row.convocatoria ? `convocatoria:${row.convocatoria}` : null)
+                    || `contrato:${row.numero_contrato || procesos.size}`;
+                if (!procesos.has(key)) {
+                    procesos.set(key, {
+                        nomenclatura: row.nomenclatura,
+                        convocatoria: row.convocatoria,
+                        fecha: row.fecha_convocatoria,
+                        objeto: row.objeto,
+                        descripcion: row.descripcion_proceso,
+                        contratos: [],
+                    });
+                }
+                procesos.get(key).contratos.push(row);
+                montoTotal += Number(row.monto_contrato_soles || 0);
+            }
+
+            const objetos = [...new Set(rows.map((r) => r.objeto).filter(Boolean))];
+            body.append(
+                buildSummaryMetrics([
+                    ['Procesos de selección', procesos.size],
+                    ['Contratos suscritos', rows.length],
+                    ['Monto contractual (S/)', montoTotal],
+                    ['Objeto', objetos.length ? objetos.join(' / ') : null],
+                ])
+            );
+
+            const meta = [
+                fuente?.snip ? `SNIP ${fuente.snip}` : null,
+                fuente?.entidad || null,
+                'Vinculado al CUI por el código SNIP del SSI-MEF',
+            ].filter(Boolean).join(' · ');
+            body.append(el('p', meta, 'veeduria-meta'));
+            body.append(el(
+                'p',
+                'SEACE muestra los contratos suscritos. Un proceso sin contrato publicado no aparecerá aquí; verifícalo en el buscador oficial.',
+                'veeduria-note'
+            ));
+
+            const detailNodes = [];
+            for (const proceso of procesos.values()) {
+                const section = el('div', null, 'veeduria-table-section');
+                const titulo = [proceso.nomenclatura, proceso.fecha].filter(Boolean).join(' · ');
+                section.append(el('p', titulo || 'Proceso de selección sin nomenclatura publicada', 'veeduria-eyebrow'));
+
+                const descripcion = proceso.descripcion || 'Descripción del proceso no informada por SEACE.';
+                section.append(el('p', descripcion, 'veeduria-note'));
+
+                const wrap = el('div', null, 'veeduria-table-wrap');
+                const table = el('table', null, 'veeduria-table');
+                const thead = el('thead');
+                const headRow = el('tr');
+                for (const col of ['Contrato', 'Contratista', 'Monto (S/)', 'Suscripción', 'Documento']) {
+                    headRow.append(el('th', col, col === 'Monto (S/)' ? 'num' : undefined));
+                }
+                thead.append(headRow);
+                table.append(thead);
+
+                const tbody = el('tbody');
+                for (const contrato of proceso.contratos) {
+                    const tr = el('tr');
+                    tr.append(
+                        el('td', contrato.numero_contrato || 'No informado'),
+                        el('td', contrato.contratista || 'No informado'),
+                        el('td', formatValue(contrato.monto_contrato_soles), 'num'),
+                        el('td', contrato.fecha_suscripcion || 'No informado')
+                    );
+                    const tdDoc = el('td');
+                    if (contrato.url_contrato) {
+                        tdDoc.append(extLink('Ver contrato PDF', contrato.url_contrato));
+                    } else {
+                        tdDoc.textContent = 'No publicado';
+                    }
+                    tr.append(tdDoc);
+                    tbody.append(tr);
+
+                    if (contrato.descripcion_item) {
+                        const itemRow = el('tr');
+                        const itemCell = el('td', `Ítem: ${contrato.descripcion_item}`, 'veeduria-note');
+                        itemCell.colSpan = 5;
+                        itemRow.append(itemCell);
+                        tbody.append(itemRow);
+                    }
+                }
+                table.append(tbody);
+                wrap.append(table);
+                section.append(wrap);
+                detailNodes.push(section);
+            }
+
+            appendSeaceMapa(body, fullData);
+            const { actionsBar, morePanel } = buildExpandableSection(
+                'seace',
+                detailNodes,
+                [extLink('Abrir buscador oficial SEACE', url)]
+            );
+            body.append(actionsBar);
+            if (morePanel) body.append(morePanel);
+            return;
+        }
+
+        if (estado === 'sin_resultados') {
+            const body = setFranjaState('seace', 'Sin contratos', 'warn');
+            body.replaceChildren(el(
+                'p',
+                fuente?.mensaje || 'SEACE no registra contratos suscritos para el código SNIP de este CUI.',
+                'veeduria-note'
+            ));
+            appendSeaceMapa(body, fullData);
+            const { actionsBar } = buildExpandableSection(
+                'seace',
+                [],
+                [extLink('Abrir buscador oficial SEACE', url)]
+            );
+            body.append(actionsBar);
+            return;
+        }
+
+        const badgeType = ['bloqueado', 'no_disponible'].includes(estado) ? 'err' : 'warn';
+        const body = setFranjaState('seace', states[estado] || 'No disponible', badgeType);
+        body.replaceChildren(el(
+            'p',
+            fuente?.mensaje || 'No se pudo consultar SEACE en este momento. Esto no significa que el proyecto carezca de contratos.',
+            'veeduria-note'
+        ));
+        appendSeaceMapa(body, fullData);
+        const { actionsBar } = buildExpandableSection(
+            'seace',
+            [],
+            [extLink('Abrir buscador oficial SEACE', url)]
+        );
+        body.append(actionsBar);
     }
 
     function renderFranjaDeclaraciones(data, entidadMatched, entidadOriginal, anioConsultado) {
@@ -1050,6 +1376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setFranjaState('proyectos', 'Consultando...', 'loading', 'Detectando año fiscal y consultando Consulta Amigable (MEF), SSI y SEACE...');
         setFranjaState('infobras', 'Consultando...', 'loading', 'Consultando fichas de obra en INFOBRAS...');
         setFranjaState('oece', 'En espera...', 'loading', 'Esperando identificación del proveedor contratado...');
+        setFranjaState('seace', 'Consultando...', 'loading', 'Consultando contratos SEACE vinculados al CUI...');
         setFranjaState('declaraciones', 'En espera...', 'loading', 'Esperando entidad ejecutora para revisar declaraciones...');
         setFranjaState('estandares', 'En espera...', 'loading', 'Esperando consolidación de fuentes para evaluar estándares...');
 
@@ -1073,6 +1400,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         : (data?.message || Object.values(data?.errors || {}).flat()[0] || 'No se pudo obtener la información presupuestal del MEF.');
                     const b = setFranjaState('proyectos', res.status === 429 ? 'Límite 429' : 'Error', 'err');
                     b.replaceChildren(el('p', msg, 'veeduria-note'));
+                    renderFranjaSeace({ estado: 'no_disponible', mensaje: msg });
                     return;
                 }
 
@@ -1099,12 +1427,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
                 projectPanel.hidden = false;
                 renderFranjaProyectos(data);
+                renderFranjaSeace(data.fuentes?.seace, data);
             } catch (err) {
                 const msg = err.name === 'AbortError'
                     ? 'La consulta al portal del MEF superó el tiempo máximo de espera.'
                     : err.message;
                 const b = setFranjaState('proyectos', 'Error', 'err');
                 b.replaceChildren(el('p', msg, 'veeduria-note'));
+                renderFranjaSeace({
+                    estado: 'no_disponible',
+                    mensaje: msg,
+                });
             }
         })();
 
