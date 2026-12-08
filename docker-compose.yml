@@ -14,7 +14,7 @@ services:
     environment:
       HOME: /tmp
       COMPOSER_HOME: /tmp/composer
-      PHP_CLI_SERVER_WORKERS: ${PHP_CLI_SERVER_WORKERS:-6}
+      PHP_CLI_SERVER_WORKERS: ${PHP_CLI_SERVER_WORKERS:-8}
       DB_HOST: 127.0.0.1
       DB_PORT: ${FORWARD_DB_PORT:-3307}
     healthcheck:

@@ -207,6 +207,8 @@ test('hace fallback automático al SSI del MEF cuando Consulta Amigable falla po
         ->assertJsonPath('fuentes.presupuesto.datos.0.pim_anio_vigente_soles', 450000)
         ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_anio_vigente_soles', 225000)
         ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_acumulado_soles', 2677398.59)
+        ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.totales.girado', null)
+        ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.girado_acumulado', 220000)
         ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.periodo_ultimo_devengado', '202607');
 });
 
@@ -620,4 +622,89 @@ test('enriquece contratos SEACE con metadatos HTTPS y distingue requiere_vinculo
     $this->getJson('/api/proyectos/2518754?year=2026')->assertOk()
         ->assertJsonPath('fuentes.seace.estado', 'ok')
         ->assertJsonPath('fuentes.seace.datos.0.url_contrato', 'https://prod2.seace.gob.pe/contrato/3.pdf');
+});
+
+test('detecta ultimo anio ejecutado desde traeDevengSSI para obras cerradas ausentes en Datos Abiertos y cachea 24h', function () {
+    $htmlNiv = htmlNavegar7ConFilas([[
+        'codigo' => 'M',
+        'descripcion' => 'GOBIERNOS LOCALES',
+        'pia' => '0',
+        'pim' => '10,000',
+        'certificacion' => '10,000',
+        'comp_anual' => '10,000',
+        'comp_mensual' => '10,000',
+        'devengado' => '10,000',
+        'girado' => '10,000',
+        'avance' => '100.0',
+    ]]);
+
+    Http::fake([
+        '*datastore_search*' => Http::response(['records' => null]),
+        '*traeDetInvSSI' => Http::response([[
+            'CODIGO_UNICO' => 2138917,
+            'COD_SNIP' => '173562',
+            'NOMBRE_INVERSION' => 'AGUA POTABLE COJAL Y NUEVA ESPERANZA',
+            'ENTIDAD' => 'MUNICIPALIDAD DISTRITAL DE CAYALTI',
+            'ESTADO' => 'CERRADO',
+            'COSTO_ACTUALIZADO' => 2624416.9,
+            'DEV_ACUMULADO' => 2593950.23,
+        ]]),
+        '*traeDevengSSI' => Http::response([[
+            'CODIGO_UNICO' => 2138917,
+            'MTO_PIM' => 0,
+            'DEV_ANIO1' => 0,
+            'MTO_DEVEN' => 2593950.23,
+            'MTO_GIRADO' => 2593652.03,
+            'PER_PRIM_DEVENG' => '201112',
+            'PER_ULT_DEVENG' => '201506',
+        ]]),
+        '*Navegar_7.aspx*y=2015*&1=*' => Http::response($htmlNiv),
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::response([]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2138917')->assertOk()
+        ->assertJsonPath('anio_fiscal', 2015)
+        ->assertJsonPath('anio_detectado_automaticamente', true)
+        ->assertJsonPath('anio_origen', 'ssi_mef_ultimo_devengado')
+        ->assertJsonPath('fuentes.presupuesto.fuente_utilizada', 'consulta_amigable')
+        ->assertJsonPath('fuentes.presupuesto.datos.0.pim_anio_vigente_soles', 10000)
+        ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_anio_vigente_soles', 10000)
+        ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_acumulado_soles', 2593950.23)
+        ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.girado_acumulado', 2593652.03)
+        ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.periodo_primer_devengado', '201112')
+        ->assertJsonPath('fuentes.presupuesto.detalle_presupuestal.periodo_ultimo_devengado', '201506');
+
+    $enviosIniciales = count(Http::recorded());
+
+    $this->getJson('/api/proyectos/2138917')->assertOk()
+        ->assertJsonPath('desde_cache', true)
+        ->assertJsonPath('anio_fiscal', 2015);
+
+    expect(count(Http::recorded()))->toBe($enviosIniciales);
+});
+
+test('usa parametros modernos 33, 34 y 31 en fallback Buscar_1 para anios >= 2012', function () {
+    $buscarInicial = '<form><input type="hidden" name="__VIEWSTATE" value="VS1"><input type="hidden" name="__EVENTVALIDATION" value="EV1"></form>';
+    $buscarCadFun = '<form><input type="hidden" name="__VIEWSTATE" value="VS2"><input type="hidden" name="__EVENTVALIDATION" value="EV2"><input type="checkbox" name="ctl00$CPH1$cblCadFun$3" value="Actividad/Proyecto"></form>';
+    $buscarResultado = '<table><tr><td>18.040.0089</td><td>SANEAMIENTO RURAL</td></tr></table>';
+    $defaultTabla = '<html><body><table><tr><td>ACT1</td><td>0</td><td>10,000</td><td>10,000</td><td>10,000</td><td>10,000</td><td>10,000</td><td>100.0</td></tr></table></body></html>';
+
+    Http::fake([
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::sequence()
+            ->push($buscarInicial)
+            ->push($buscarCadFun)
+            ->push($buscarResultado),
+        '*Default.aspx*' => Http::response($defaultTabla),
+    ]);
+
+    $this->getJson('/api/proyectos/2138917/presupuesto?year=2015')->assertOk()
+        ->assertJsonPath('presupuesto.estado', 'ok')
+        ->assertJsonPath('presupuesto.detalle_presupuestal.metodo', 'buscar_1')
+        ->assertJsonPath('presupuesto.datos.0.pim_anio_vigente_soles', 10000);
+
+    Http::assertSent(fn ($req) => str_contains($req->url(), 'Default.aspx?y=2015&8=18&33=040&34=0089&31=2138917'));
 });

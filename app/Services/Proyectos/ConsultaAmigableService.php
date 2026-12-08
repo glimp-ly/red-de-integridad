@@ -238,20 +238,41 @@ class ConsultaAmigableService
         );
 
         preg_match_all('/\b(\d{2})\.(\d{3})\.(\d{4})\b/', $searchHtml, $matches, PREG_SET_ORDER);
-        $seenChains = [];
-        $rows = [];
+        $isModern = $year >= 2012;
+        $chainUrls = [];
         foreach ($matches as $m) {
             $chain = "{$m[1]}.{$m[2]}.{$m[3]}";
-            if (isset($seenChains[$chain])) {
+            if (isset($chainUrls[$chain])) {
                 continue;
             }
-            $seenChains[$chain] = true;
-            $defUrl = "{$base}/Navegador/Default.aspx?y={$year}&8={$m[1]}&9={$m[2]}&10={$m[3]}&11={$cui}";
-            $defHtml = $this->client->html(
-                $this->client->request(false, ['cookies' => $jar])->get($defUrl)
-            );
-            foreach ($this->parseDefaultTable($defHtml, $chain) as $row) {
-                $rows[] = $row;
+
+            $chainUrls[$chain] = $isModern
+                ? "{$base}/Navegador/Default.aspx?y={$year}&8={$m[1]}&33={$m[2]}&34={$m[3]}&31={$cui}"
+                : "{$base}/Navegador/Default.aspx?y={$year}&8={$m[1]}&9={$m[2]}&10={$m[3]}&11={$cui}";
+
+            if (count($chainUrls) >= 10) {
+                break;
+            }
+        }
+
+        $rows = [];
+        if ($chainUrls !== []) {
+            $defResponses = Http::pool(function (Pool $pool) use ($chainUrls, $jar) {
+                $requests = [];
+                foreach ($chainUrls as $chain => $defUrl) {
+                    $requests[] = $this->client
+                        ->configurePoolRequest($pool->as($chain), false, ['cookies' => $jar])
+                        ->get($defUrl);
+                }
+
+                return $requests;
+            });
+
+            foreach (array_keys($chainUrls) as $chain) {
+                $defHtml = $this->client->html($defResponses[$chain] ?? null);
+                foreach ($this->parseDefaultTable($defHtml, $chain) as $row) {
+                    $rows[] = $row;
+                }
             }
         }
 

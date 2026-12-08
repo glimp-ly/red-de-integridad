@@ -328,10 +328,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (t.compromiso_mensual !== null && t.compromiso_mensual !== undefined) {
                 extraKpis.push(['Comp. Mensual (S/)', t.compromiso_mensual]);
             }
-            extraKpis.push(['Girado (S/)', t.girado]);
+            if (t.girado !== null && t.girado !== undefined) {
+                extraKpis.push(['Girado (S/)', t.girado]);
+            }
             const devAcum = pres?.datos?.[0]?.devengado_acumulado_soles;
             if (devAcum !== null && devAcum !== undefined) {
                 extraKpis.push(['Devengado acumulado (S/)', devAcum]);
+            }
+            const girAcum = pres?.detalle_presupuestal?.girado_acumulado;
+            if (girAcum !== null && girAcum !== undefined) {
+                extraKpis.push(['Girado acumulado (S/)', girAcum]);
+            }
+            const pIni = pres?.detalle_presupuestal?.periodo_primer_devengado;
+            const pFin = pres?.detalle_presupuestal?.periodo_ultimo_devengado;
+            if (pIni || pFin) {
+                const fmtPeriodo = (raw) => (/^\d{6}$/.test(String(raw || '')) ? `${String(raw).slice(0, 4)}-${String(raw).slice(4, 6)}` : raw);
+                extraKpis.push(['Periodo ejecución', `${pIni ? fmtPeriodo(pIni) : '?'} → ${pFin ? fmtPeriodo(pFin) : '?'}`]);
             }
             for (const [label, val] of extraKpis) {
                 const box = el('div', null, 'veeduria-kpi');
@@ -1384,6 +1396,65 @@ document.addEventListener('DOMContentLoaded', () => {
         let infobrasData = null;
         let oeceData = null;
         let djiTotal = null;
+        let djiPromise = null;
+
+        const lanzarDeclaraciones = (rawEntidad, detectedYear) => {
+            if (djiPromise) return djiPromise;
+
+            djiPromise = (async () => {
+                const matchedEntidad = matchDjiEntidad(rawEntidad);
+
+                if (!matchedEntidad) {
+                    const b = setFranjaState('declaraciones', 'Sin coincidencia local', 'warn');
+                    const detalle = rawEntidad
+                        ? `La entidad ejecutora (${rawEntidad}) no pertenece al catálogo local de Lambayeque (${djiEntidades.join(', ')}).`
+                        : `No se identificó la entidad ejecutora del CUI ${cui} para cruzar con el catálogo local de DJI.`;
+                    b.replaceChildren(el('p', detalle, 'veeduria-note'));
+                    const { actionsBar } = buildExpandableSection(
+                        'declaraciones',
+                        [],
+                        [
+                            extLink('Ver declaraciones y mapa', declaracionesUrl),
+                            extLink('Portal DJI Contraloría', 'https://appdji.contraloria.gob.pe/djic/'),
+                        ]
+                    );
+                    b.append(actionsBar);
+                    return;
+                }
+
+                setFranjaState('declaraciones', 'Consultando...', 'loading', `Buscando declaraciones de ${matchedEntidad}...`);
+                try {
+                    const yearStr = detectedYear ? String(detectedYear) : null;
+                    const q = new URLSearchParams(yearStr ? { entidad: matchedEntidad, anio: yearStr } : { entidad: matchedEntidad });
+                    let { res, data } = await fetchJsonWithTimeout(`/api/declaraciones?${q}`, 20000);
+                    let anioUsado = yearStr;
+
+                    if (yearStr && res.ok && (data?.paginacion?.total ?? 0) === 0) {
+                        const qAll = new URLSearchParams({ entidad: matchedEntidad });
+                        const retry = await fetchJsonWithTimeout(`/api/declaraciones?${qAll}`, 20000);
+                        if (retry.res.ok) {
+                            res = retry.res;
+                            data = retry.data;
+                            anioUsado = null;
+                        }
+                    }
+
+                    if (!res.ok) {
+                        const b = setFranjaState('declaraciones', 'Error', 'err');
+                        b.replaceChildren(el('p', data?.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
+                        return;
+                    }
+
+                    djiTotal = data?.paginacion?.total ?? (Array.isArray(data?.datos) ? data.datos.length : 0);
+                    renderFranjaDeclaraciones(data, matchedEntidad, rawEntidad, anioUsado);
+                } catch (err) {
+                    const b = setFranjaState('declaraciones', 'Error', 'err');
+                    b.replaceChildren(el('p', err.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
+                }
+            })();
+
+            return djiPromise;
+        };
 
         const taskProyectos = (async () => {
             try {
@@ -1403,7 +1474,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 proyectosData = data;
-                const autoLabel = data.anio_detectado_automaticamente ? ' (automático)' : '';
+                if (!djiPromise && data.proyecto?.entidad && matchDjiEntidad(data.proyecto.entidad)) {
+                    lanzarDeclaraciones(data.proyecto.entidad, data.anio_fiscal ?? null);
+                }
+                const isHistorico = typeof data.anio_origen === 'string'
+                    && (data.anio_origen.endsWith('_ultimo_devengado') || data.anio_origen.endsWith('_primer_devengado'));
+                const autoLabel = isHistorico
+                    ? ' (último año ejecutado)'
+                    : (data.anio_detectado_automaticamente ? ' (automático)' : '');
                 const cacheLabel = data.refresh_cooldown_activo
                     ? ' (en caché · espera breve activa entre actualizaciones en vivo)'
                     : (data.desde_cache
@@ -1446,6 +1524,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     75000
                 );
                 infobrasData = data;
+                const entInfobras = data?.data?.[0]?.entidad || null;
+                if (!djiPromise && entInfobras && matchDjiEntidad(entInfobras)) {
+                    lanzarDeclaraciones(entInfobras, proyectosData?.anio_fiscal ?? null);
+                }
                 renderFranjaInfobras(data, res.status);
             } catch (err) {
                 const msg = err.name === 'AbortError'
@@ -1515,58 +1597,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         })();
 
-        const taskDeclaraciones = (async () => {
-            const rawEntidad = proyectosData?.proyecto?.entidad || infobrasData?.data?.[0]?.entidad || null;
-            const matchedEntidad = matchDjiEntidad(rawEntidad);
-
-            if (!matchedEntidad) {
-                const b = setFranjaState('declaraciones', 'Sin coincidencia local', 'warn');
-                const detalle = rawEntidad
-                    ? `La entidad ejecutora (${rawEntidad}) no pertenece al catálogo local de Lambayeque (${djiEntidades.join(', ')}).`
-                    : `No se identificó la entidad ejecutora del CUI ${cui} para cruzar con el catálogo local de DJI.`;
-                b.replaceChildren(el('p', detalle, 'veeduria-note'));
-                const { actionsBar } = buildExpandableSection(
-                    'declaraciones',
-                    [],
-                    [
-                        extLink('Ver declaraciones y mapa', declaracionesUrl),
-                        extLink('Portal DJI Contraloría', 'https://appdji.contraloria.gob.pe/djic/'),
-                    ]
-                );
-                b.append(actionsBar);
-                return;
-            }
-
-            setFranjaState('declaraciones', 'Consultando...', 'loading', `Buscando declaraciones de ${matchedEntidad}...`);
-            try {
-                const detectedYear = proyectosData?.anio_fiscal ? String(proyectosData.anio_fiscal) : null;
-                const q = new URLSearchParams(detectedYear ? { entidad: matchedEntidad, anio: detectedYear } : { entidad: matchedEntidad });
-                let { res, data } = await fetchJsonWithTimeout(`/api/declaraciones?${q}`, 20000);
-                let anioUsado = detectedYear;
-
-                if (detectedYear && res.ok && (data?.paginacion?.total ?? 0) === 0) {
-                    const qAll = new URLSearchParams({ entidad: matchedEntidad });
-                    const retry = await fetchJsonWithTimeout(`/api/declaraciones?${qAll}`, 20000);
-                    if (retry.res.ok) {
-                        res = retry.res;
-                        data = retry.data;
-                        anioUsado = null;
-                    }
-                }
-
-                if (!res.ok) {
-                    const b = setFranjaState('declaraciones', 'Error', 'err');
-                    b.replaceChildren(el('p', data?.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
-                    return;
-                }
-
-                djiTotal = data?.paginacion?.total ?? (Array.isArray(data?.datos) ? data.datos.length : 0);
-                renderFranjaDeclaraciones(data, matchedEntidad, rawEntidad, anioUsado);
-            } catch (err) {
-                const b = setFranjaState('declaraciones', 'Error', 'err');
-                b.replaceChildren(el('p', err.message || 'No se pudieron consultar las declaraciones juradas.', 'veeduria-note'));
-            }
-        })();
+        const taskDeclaraciones = lanzarDeclaraciones(
+            proyectosData?.proyecto?.entidad || infobrasData?.data?.[0]?.entidad || null,
+            proyectosData?.anio_fiscal ?? null
+        );
 
         await Promise.allSettled([taskOece, taskDeclaraciones, taskMefApi]);
         renderFranjaEstandares(cui, proyectosData, infobrasData, oeceData, djiTotal);

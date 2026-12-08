@@ -106,7 +106,8 @@ class InfobrasApiController extends Controller
                 $httpOptions['proxy'] = trim($proxy);
             }
 
-            foreach ($resultado['data'] as &$obra) {
+            $elegibles = [];
+            foreach ($resultado['data'] as $idx => &$obra) {
                 unset($obra['raw']);
                 $codigoRaw = $obra['codigo_infobras'] ?? null;
                 $codigo = is_scalar($codigoRaw) ? trim((string) $codigoRaw) : null;
@@ -118,48 +119,55 @@ class InfobrasApiController extends Controller
                 $obra['fecha_inicio'] = $obra['fecha_inicio'] ?? null;
                 $obra['fecha_fin']    = $obra['fecha_fin'] ?? null;
 
-                if ($enrichedCount >= $maxEnrich) {
-                    continue;
-                }
-
-                if ($codigo !== null && ctype_digit($codigo)) {
+                if ($enrichedCount < $maxEnrich && $codigo !== null && ctype_digit($codigo)) {
                     $enrichedCount++;
-                    $safeCodigo = rawurlencode($codigo);
-                    try {
-                        // =======================================================
-                        // ENDPOINTS 1 Y 2 EN PARALELO: DATOS GENERALES + EJECUCIÓN
-                        // =======================================================
-                        $urlGen = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$safeCodigo}";
-                        $urlEjec = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}";
+                    $elegibles[$idx] = rawurlencode($codigo);
+                }
+            }
+            unset($obra);
 
-                        $poolResp = Http::pool(function (Pool $pool) use ($headers, $httpOptions, $urlGen, $urlEjec) {
-                            $connectTimeout = isset($httpOptions['proxy']) ? 10 : 8;
-                            $reqGen = $pool->as('gen')->withHeaders($headers)->connectTimeout($connectTimeout)->timeout(15);
-                            $reqEjec = $pool->as('ejec')->withHeaders($headers)->connectTimeout($connectTimeout)->timeout(15);
+            if ($elegibles !== []) {
+                $connectTimeout = isset($httpOptions['proxy']) ? 10 : 8;
+                $poolResp = Http::pool(function (Pool $pool) use ($elegibles, $headers, $httpOptions, $connectTimeout) {
+                    $reqs = [];
+                    foreach ($elegibles as $idx => $safeCodigo) {
+                        $endpoints = [
+                            "gen:{$idx}" => "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales?obraId={$safeCodigo}",
+                            "ejec:{$idx}" => "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion?obraId={$safeCodigo}",
+                            "sum:{$idx}" => "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={$safeCodigo}",
+                        ];
+                        foreach ($endpoints as $alias => $url) {
+                            $req = $pool->as($alias)->withHeaders($headers)->connectTimeout($connectTimeout)->timeout(15);
                             if ($httpOptions !== []) {
-                                $reqGen = $reqGen->withOptions($httpOptions);
-                                $reqEjec = $reqEjec->withOptions($httpOptions);
+                                $req = $req->withOptions($httpOptions);
                             }
+                            $reqs[] = $req->get($url);
+                        }
+                    }
 
-                            return [$reqGen->get($urlGen), $reqEjec->get($urlEjec)];
-                        });
+                    return $reqs;
+                });
 
-                        $respGen = $poolResp['gen'] ?? null;
+                foreach ($elegibles as $idx => $safeCodigo) {
+                    $obra = &$resultado['data'][$idx];
+                    try {
+                        $respGen = $poolResp["gen:{$idx}"] ?? null;
                         if ($respGen instanceof Response && $respGen->successful()) {
                             $textoGen = $sanitizador($respGen->body());
-                            
+
                             if (preg_match('/S\/\.?\s*\|?\s*([0-9.,]{4,})/i', $textoGen, $match) || preg_match('/(?:Costo|Monto|Inversi[óo]n)[^|]*\|\s*(?:S\/\.?\s*\|?\s*)?([0-9.,]{4,})/i', $textoGen, $match)) {
                                 $obra['monto'] = 'S/. ' . rtrim($match[1], '.,');
                             }
                             if (preg_match('/RESPONSABLE DE LA OBRA\s*\|\s*([^|]+)/iu', $textoGen, $match) || preg_match('/Entidad Ejecu[^\s]+\s*\|\s*([^|]+)/iu', $textoGen, $match)) {
-                                $val = trim($match[1]); if ($val) $obra['entidad'] = $val;
+                                $val = trim($match[1]);
+                                if ($val) $obra['entidad'] = $val;
                             }
                             if (preg_match('/Modalidad de Ejecuci[óo]n\s*\|\s*([^|]+)/iu', $textoGen, $match)) {
-                                $val = trim($match[1]); if ($val && stripos($val, 'Seleccione') === false) $obra['modalidad'] = $val;
+                                $val = trim($match[1]);
+                                if ($val && stripos($val, 'Seleccione') === false) $obra['modalidad'] = $val;
                             }
 
-                            $ubicaciones = ['Departamento', 'Provincia', 'Distrito'];
-                            foreach ($ubicaciones as $ubi) {
+                            foreach (['Departamento', 'Provincia', 'Distrito'] as $ubi) {
                                 $key = strtolower($ubi);
                                 if (preg_match('/' . $ubi . '\s*\|\s*([^|]+)/iu', $textoGen, $match)) {
                                     $val = trim($match[1]);
@@ -170,36 +178,51 @@ class InfobrasApiController extends Controller
                             }
 
                             if (empty($obra['departamento'])) {
-                                $textoUbi = mb_strtoupper(($obra['nombre_obra'] ?? '') . ' - ' . ($obra['ubicacion'] ?? ''), 'UTF-8');
-                                if (preg_match('/DEPARTAMENTO\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$)/', $textoUbi, $m)) { 
-                                    $obra['departamento'] = trim($m[1]); 
+                                $textoUbi = mb_strtoupper(implode(' - ', array_filter([
+                                    trim((string) ($obra['nombre_obra'] ?? '')),
+                                    trim((string) ($obra['ubicacion'] ?? '')),
+                                ], static fn ($v) => $v !== '')), 'UTF-8');
+
+                                if (preg_match('/DEPARTAMENTO\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$)/', $textoUbi, $m)) {
+                                    $obra['departamento'] = trim($m[1]);
                                 }
-                                if (preg_match('/PROVINCIA\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$|DEPARTAMENTO)/', $textoUbi, $m)) { 
-                                    $obra['provincia'] = trim($m[1]); 
+                                if (preg_match('/PROVINCIA\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$|DEPARTAMENTO)/', $textoUbi, $m)) {
+                                    $obra['provincia'] = trim($m[1]);
                                 }
-                                if (preg_match('/DISTRITO\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$|PROVINCIA)/', $textoUbi, $m)) { 
-                                    $obra['distrito'] = trim($m[1]); 
+                                if (preg_match('/DISTRITO\s+(?:DE\s+)?([A-ZÑÁÉÍÓÚ ]+?)(?:-|,|\.|$|PROVINCIA)/', $textoUbi, $m)) {
+                                    $obra['distrito'] = trim($m[1]);
                                 }
-                                
-                                if (empty($obra['departamento']) && strpos($textoUbi, '-') !== false && preg_match('/-([^-]+)-([^-]+)$/', $textoUbi)) {
-                                    $partes = explode('-', $textoUbi);
+
+                                if (empty($obra['departamento']) && strpos($textoUbi, '-') !== false) {
+                                    $partes = array_values(array_filter(
+                                        array_map('trim', explode('-', $textoUbi)),
+                                        static fn ($v) => $v !== ''
+                                    ));
+                                    $deptosPeru = [
+                                        'AMAZONAS', 'ANCASH', 'ÁNCASH', 'APURIMAC', 'APURÍMAC', 'AREQUIPA',
+                                        'AYACUCHO', 'CAJAMARCA', 'CALLAO', 'CUSCO', 'HUANCAVELICA', 'HUANUCO',
+                                        'HUÁNUCO', 'ICA', 'JUNIN', 'JUNÍN', 'LA LIBERTAD', 'LAMBAYEQUE', 'LIMA',
+                                        'LORETO', 'MADRE DE DIOS', 'MOQUEGUA', 'PASCO', 'PIURA', 'PUNO',
+                                        'SAN MARTIN', 'SAN MARTÍN', 'TACNA', 'TUMBES', 'UCAYALI',
+                                    ];
                                     if (count($partes) >= 3) {
-                                        $obra['departamento'] = trim(str_replace('.', '', array_pop($partes))); 
-                                        $obra['provincia'] = trim(array_pop($partes)); 
-                                        $obra['distrito'] = trim(preg_replace('/.*?(DISTRITO DE|DISTRITO)\s+/i', '', trim(array_pop($partes)))); 
+                                        $depto = trim(str_replace('.', '', array_pop($partes)));
+                                        if (in_array($depto, $deptosPeru, true)) {
+                                            $prov = trim((string) array_pop($partes));
+                                            $dist = trim(preg_replace('/.*?(DISTRITO DE|DISTRITO)\s+/i', '', trim((string) array_pop($partes))));
+                                            $obra['departamento'] = $depto;
+                                            if ($prov !== '' && empty($obra['provincia'])) $obra['provincia'] = $prov;
+                                            if ($dist !== '' && empty($obra['distrito'])) $obra['distrito'] = $dist;
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        // =======================================================
-                        // ENDPOINT 2: DATOS DE EJECUCIÓN (YA CONSULTADO EN POOL)
-                        // =======================================================
-                        $respEjec = $poolResp['ejec'] ?? null;
-
+                        $respEjec = $poolResp["ejec:{$idx}"] ?? null;
                         if ($respEjec instanceof Response && $respEjec->successful()) {
                             $textoEjec = $sanitizador($respEjec->body());
-                            
+
                             if (preg_match('/Avance F[íi]sico(.{1,150}?%)/iu', $textoEjec, $bloque)) {
                                 if (preg_match_all('/(\d+(?:\.\d+)?)\s*%/i', $bloque[1], $matches)) {
                                     $avances = $matches[1];
@@ -215,7 +238,6 @@ class InfobrasApiController extends Controller
                                 if ($val && stripos($val, 'Supervisor') === false) $obra['contratista'] = $val;
                             }
 
-                            // Fechas en Datos de Ejecución
                             if (preg_match('/Fecha (?:de )?Inicio(?: de Obra| de Ejecuci[óo]n)?[^a-zA-Z0-9]{1,25}(\d{2}\/\d{2}\/\d{4})/iu', $textoEjec, $match)) {
                                 $obra['fecha_inicio'] = $match[1];
                             }
@@ -224,9 +246,6 @@ class InfobrasApiController extends Controller
                             }
                         }
 
-                        // =======================================================
-                        // ENDPOINT 3: SUMARIO (ATRIBUTOS DOM + CONTRATISTA + FECHAS)
-                        // =======================================================
                         if (
                             empty($obra['contratista']) ||
                             empty($obra['avance_fisico']) ||
@@ -234,13 +253,10 @@ class InfobrasApiController extends Controller
                             empty($obra['fecha_inicio']) ||
                             empty($obra['fecha_fin'])
                         ) {
-                            $urlSumario = "https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={$safeCodigo}";
-                            $respSumario = $this->infobrasHttp(15)->withHeaders($headers)->get($urlSumario);
-                            
-                            if ($respSumario->successful()) {
+                            $respSumario = $poolResp["sum:{$idx}"] ?? null;
+                            if ($respSumario instanceof Response && $respSumario->successful()) {
                                 $htmlSumario = $respSumario->body();
 
-                                // 1. Avance desde atributos del círculo de progreso
                                 if (preg_match('/<div[^>]*id=["\']progress-circle-avance["\'][^>]*>/is', $htmlSumario, $divAvance)) {
                                     $tagAvance = $divAvance[0];
                                     if (preg_match('/aria-valuenow=["\']([\d.]+)["\']/i', $tagAvance, $m)) {
@@ -252,7 +268,6 @@ class InfobrasApiController extends Controller
                                     $obra['avance_fisico'] = $m[1] . '%';
                                 }
 
-                                // 2. Sanitizar para extraer Contratista y Fechas de la tarjeta principal
                                 $textoSumario = $sanitizador($htmlSumario);
 
                                 if (empty($obra['contratista']) && preg_match('/CONTRATISTA[^|]*\|\s*([^|]+)/iu', $textoSumario, $match)) {
@@ -269,21 +284,16 @@ class InfobrasApiController extends Controller
                                 }
                             }
                         }
-
                     } catch (\Throwable $e) {
                         Log::warning('Error consultando detalle INFOBRAS', [
                             'cui' => $cuiString,
-                            'codigo_infobras' => $codigo,
+                            'codigo_infobras' => $safeCodigo,
                             'error' => $e->getMessage(),
                         ]);
                     }
-
-                    if ($enrichedCount < $maxEnrich) {
-                        usleep(300000);
-                    }
                 }
+                unset($obra);
             }
-            unset($obra);
         }
 
         $httpCode = 200;

@@ -235,3 +235,37 @@ test('refresh=1 omite la cache en OECE e INFOBRAS', function () {
     $this->getJson('/api/infobras/cui/2234270?refresh=1')->assertOk()
         ->assertJsonPath('desde_cache', false);
 });
+
+test('infobras extrae departamento sin desplazamiento con ubicacion vacia y enriquece sumario en pool', function () {
+    Http::fake([
+        '*infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosGenerales*' => Http::response('<html><body><table><tr><td>Responsable de la obra</td><td>MUNICIPALIDAD DISTRITAL DE CAYALTI</td></tr></table></body></html>'),
+        '*infobras.contraloria.gob.pe/InfobrasWeb/Mapa/DatosEjecucion*' => Http::response('<html><body><div>Sin ejecución</div></body></html>'),
+        '*infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario*' => Http::response('<html><body><div id="progress-circle-avance" aria-valuenow="100"></div><table><tr><td>CONTRATISTA</td><td>CONSORCIO CAYALTI</td></tr></table></body></html>'),
+    ]);
+
+    $this->mock(InfobrasScraperService::class, function ($mock) {
+        $mock->shouldReceive('consultarPorCui')
+            ->once()
+            ->with('2138917', ['page' => 1, 'page_size' => 20])
+            ->andReturn([
+                'cui' => '2138917',
+                'status' => 'success',
+                'http_code' => 200,
+                'total' => 1,
+                'data' => [[
+                    'codigo_infobras' => '135328',
+                    'nombre_obra' => 'CONSTRUCCION AGUA POTABLE - DISTRITO DE CAYALTI - CHICLAYO - LAMBAYEQUE',
+                    'ubicacion' => '',
+                    'avance_fisico' => '0%',
+                ]],
+                'message' => '1 obra encontrada.',
+            ]);
+    });
+
+    $this->getJson('/api/infobras/cui/2138917')->assertOk()
+        ->assertJsonPath('data.0.departamento', 'LAMBAYEQUE')
+        ->assertJsonPath('data.0.provincia', 'CHICLAYO')
+        ->assertJsonPath('data.0.distrito', 'CAYALTI')
+        ->assertJsonPath('data.0.avance_fisico', '100%')
+        ->assertJsonPath('data.0.contratista', 'CONSORCIO CAYALTI');
+});
