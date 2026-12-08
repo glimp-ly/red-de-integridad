@@ -36,6 +36,22 @@ return [
     ],
     'youtube' => [
         'channel_id' => env('YOUTUBE_CHANNEL_ID', ''),
+        'feed_ttl' => (int) env('YOUTUBE_FEED_TTL', 0),
+    ],
+
+    'webmail' => [
+        'host' => env('IMAP_HOST'),
+        'port' => (int) env('IMAP_PORT', 993),
+        'encryption' => env('IMAP_ENCRYPTION', 'ssl'),
+        'smtp_host' => env('WEBMAIL_SMTP_HOST', env('IMAP_HOST')),
+        'smtp_port' => (int) env('WEBMAIL_SMTP_PORT', 465),
+        'session_minutes' => max(1, (int) env('WEBMAIL_SESSION_MINUTES', 30)),
+    ],
+
+    'cpanel' => [
+        'host' => env('CPANEL_HOST'),
+        'user' => env('CPANEL_USER'),
+        'token' => env('CPANEL_TOKEN'),
     ],
 
     /*

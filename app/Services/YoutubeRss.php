@@ -126,7 +126,7 @@ class YoutubeRss
 
     private function effectiveTtl(): int
     {
-        $envTtl = (int) env('YOUTUBE_FEED_TTL', 0);
+        $envTtl = (int) config('services.youtube.feed_ttl', 0);
         if ($envTtl > 0) return $envTtl;
         if ($this->ttl > 0) return $this->ttl;
         return app()->environment('production') ? 600 : 60;

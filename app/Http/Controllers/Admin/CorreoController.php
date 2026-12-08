@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 use Webklex\PHPIMAP\ClientManager;
-use Webklex\PHPIMAP\Client;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Symfony\Component\Mime\Email;
 
 class CorreoController extends Controller
 {
@@ -17,7 +20,7 @@ class CorreoController extends Controller
      */
     public function login()
     {
-        if (Session::has('webmail_password')) {
+        if ($this->webmailPassword() !== null) {
             return redirect()->route('admin.webmail.index');
         }
 
@@ -29,23 +32,30 @@ class CorreoController extends Controller
      */
     public function connect(Request $request)
     {
-        $request->validate([
-            'email_password' => 'required|string',
+        $validated = $request->validate([
+            'email_password' => 'required|string|max:1024',
         ]);
 
         $userEmail = auth()->user()->email;
 
         try {
-            $client = $this->makeClient($userEmail, $request->email_password);
+            $client = $this->makeClient($userEmail, $validated['email_password']);
             $client->connect();
+            $client->disconnect();
 
-            Session::put('webmail_password', $request->email_password);
-            Session::put('webmail_email', $userEmail);
+            $this->forgetWebmail();
+            Session::put('webmail_credentials', Crypt::encrypt([
+                'email' => $userEmail,
+                'password' => $validated['email_password'],
+                'expires_at' => now()->addMinutes(config('services.webmail.session_minutes'))->timestamp,
+            ]));
 
             return redirect()->route('admin.webmail.index');
 
         } catch (\Exception $e) {
-            return back()->withErrors(['email_password' => 'No se pudo conectar: ' . $e->getMessage()]);
+            Log::warning('No se pudo conectar al webmail.', ['exception_type' => $e::class]);
+
+            return back()->withErrors(['email_password' => 'No se pudo conectar al correo. Verifica la contraseña o vuelve a intentarlo más tarde.']);
         }
     }
 
@@ -74,12 +84,12 @@ class CorreoController extends Controller
      */
     public function index()
     {
-        if (!Session::has('webmail_password')) {
+        $password = $this->webmailPassword();
+        if ($password === null) {
             return redirect()->route('admin.webmail.login');
         }
 
-        $email = Session::get('webmail_email');
-        $password = Session::get('webmail_password');
+        $email = auth()->user()->email;
 
         try {
             $client = $this->makeClient($email, $password);
@@ -158,7 +168,7 @@ class CorreoController extends Controller
             return view('admin.correo.index', compact('conversations'));
 
         } catch (\Exception $e) {
-            Session::forget(['webmail_password', 'webmail_email']);
+            $this->forgetWebmail();
             return redirect()->route('admin.webmail.login')
                 ->withErrors(['global' => 'Error de conexión o sesión expirada.']);
         }
@@ -166,7 +176,7 @@ class CorreoController extends Controller
 
     public function logout()
     {
-        Session::forget(['webmail_password', 'webmail_email']);
+        $this->forgetWebmail();
         return redirect()->route('dashboard');
     }
 
@@ -175,13 +185,15 @@ class CorreoController extends Controller
      */
     public function show($uid)
     {
-        if (!Session::has('webmail_password')) return redirect()->route('admin.webmail.login');
+        $password = $this->webmailPassword();
+        if ($password === null) {
+            return redirect()->route('admin.webmail.login');
+        }
 
         try {
-            $client = $this->makeClient(Session::get('webmail_email'), Session::get('webmail_password'));
+            $userEmail = auth()->user()->email;
+            $client = $this->makeClient($userEmail, $password);
             $client->connect();
-            
-            $userEmail = Session::get('webmail_email');
             
             // Buscar mensaje principal por UID en INBOX
             $inboxFolder = $client->getFolder('INBOX');
@@ -243,7 +255,9 @@ class CorreoController extends Controller
             return view('admin.correo.show', compact('threadMessages', 'conversationSubject', 'messageCount'));
 
         } catch (\Exception $e) {
-            return back()->withErrors(['global' => 'No se pudo cargar el mensaje: ' . $e->getMessage()]);
+            Log::warning('No se pudo cargar el mensaje del webmail.', ['exception_type' => $e::class]);
+
+            return back()->withErrors(['global' => 'No se pudo cargar el mensaje.']);
         }
     }
     
@@ -272,8 +286,7 @@ class CorreoController extends Controller
             'replyTo' => $replyTo ?? $fromEmail,
             'to' => $msg->getTo()[0]->mail ?? 'destinatario',
             'date' => Carbon::parse($msg->getDate()),
-            'body' => $msg->getHTMLBody() ?: $msg->getTextBody(),
-            'hasHtml' => (bool) $msg->getHTMLBody(),
+            'body' => $msg->getTextBody() ?: html_entity_decode(strip_tags($msg->getHTMLBody()), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'isFromMe' => $isFromMe,
         ];
     }
@@ -283,7 +296,9 @@ class CorreoController extends Controller
      */
     public function compose()
     {
-        if (!Session::has('webmail_password')) return redirect()->route('admin.webmail.login');
+        if ($this->webmailPassword() === null) {
+            return redirect()->route('admin.webmail.login');
+        }
         return view('admin.correo.compose');
     }
 
@@ -292,7 +307,10 @@ class CorreoController extends Controller
      */
     public function send(Request $request)
     {
-        if (!Session::has('webmail_password')) return redirect()->route('admin.webmail.login');
+        $password = $this->webmailPassword();
+        if ($password === null) {
+            return redirect()->route('admin.webmail.login');
+        }
 
         $request->validate([
             'to' => 'required|email',
@@ -300,12 +318,11 @@ class CorreoController extends Controller
             'body' => 'required|string'
         ]);
 
-        $email = Session::get('webmail_email');
-        $password = Session::get('webmail_password');
+        $email = auth()->user()->email;
 
         try {
             // Crear el mensaje de correo
-            $emailMessage = (new \Symfony\Component\Mime\Email())
+            $emailMessage = (new Email())
                 ->from($email)
                 ->to($request->to)
                 ->subject($request->subject)
@@ -313,8 +330,8 @@ class CorreoController extends Controller
 
             // Enviar por SMTP
             $transport = new \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport(
-                env('IMAP_HOST'),
-                465,
+                config('services.webmail.smtp_host'),
+                config('services.webmail.smtp_port'),
                 true
             );
             $transport->setUsername($email);
@@ -325,70 +342,43 @@ class CorreoController extends Controller
 
             // Guardar copia en carpeta Enviados vía IMAP
             try {
-                $this->saveToSentFolder($email, $password, $request->to, $request->subject, $request->body);
+                $this->saveToSentFolder($email, $password, $emailMessage);
             } catch (\Exception $e) {
                 // Si falla guardar en Enviados, el correo ya se envió, solo loguear
-                \Log::warning('No se pudo guardar en Enviados: ' . $e->getMessage());
+                Log::warning('No se pudo guardar en Enviados.', ['exception_type' => $e::class]);
             }
 
             return redirect()->route('admin.webmail.index')->with('success', 'Correo enviado correctamente.');
 
         } catch (\Exception $e) {
-            return back()->withInput()->withErrors(['global' => 'Error al enviar: ' . $e->getMessage()]);
+            Log::warning('No se pudo enviar el mensaje del webmail.', ['exception_type' => $e::class]);
+
+            return back()->withInput()->withErrors(['global' => 'No se pudo enviar el mensaje.']);
         }
     }
 
     /**
      * Guarda una copia del correo enviado en la carpeta Enviados.
      */
-    protected function saveToSentFolder($fromEmail, $password, $toEmail, $subject, $htmlBody)
+    protected function saveToSentFolder(string $email, string $password, Email $message): void
     {
-        // Verificar que la extensión imap esté disponible
-        if (!function_exists('imap_append')) {
-            \Log::warning('Extensión IMAP no disponible para guardar en Enviados');
-            return false;
-        }
-        
-        // Construir mensaje en formato MIME/RFC822
-        $date = date('r');
-        
-        $rawMessage = "From: {$fromEmail}\r\n";
-        $rawMessage .= "To: {$toEmail}\r\n";
-        $rawMessage .= "Subject: {$subject}\r\n";
-        $rawMessage .= "Date: {$date}\r\n";
-        $rawMessage .= "MIME-Version: 1.0\r\n";
-        $rawMessage .= "Content-Type: text/html; charset=UTF-8\r\n";
-        $rawMessage .= "Content-Transfer-Encoding: quoted-printable\r\n";
-        $rawMessage .= "\r\n";
-        $rawMessage .= quoted_printable_encode($htmlBody);
+        $client = $this->makeClient($email, $password);
+        $client->connect();
 
-        // Intentar guardar en diferentes nombres de carpeta Enviados
-        $sentFolderNames = ['Sent', 'SENT', 'Sent Items', 'Enviados', 'INBOX.Sent'];
-        $host = env('IMAP_HOST');
-        $port = env('IMAP_PORT', 993);
-        
-        foreach ($sentFolderNames as $folderName) {
-            try {
-                $mailbox = "{" . $host . ":" . $port . "/imap/ssl/novalidate-cert}" . $folderName;
-                $imapStream = @imap_open($mailbox, $fromEmail, $password, 0, 1, ['DISABLE_AUTHENTICATOR' => 'GSSAPI']);
-                
-                if ($imapStream) {
-                    $result = imap_append($imapStream, $mailbox, $rawMessage, "\\Seen");
-                    imap_close($imapStream);
-                    
-                    if ($result) {
-                        \Log::info("Correo guardado en carpeta: {$folderName}");
-                        return true;
-                    }
+        try {
+            foreach (['Sent', 'Sent Items', 'Sent Messages', 'Enviados', 'INBOX.Sent'] as $name) {
+                $folder = $client->getFolder($name);
+                if ($folder !== null) {
+                    $folder->appendMessage($message->toString(), ['\\Seen']);
+
+                    return;
                 }
-            } catch (\Exception $e) {
-                \Log::debug("No se pudo guardar en {$folderName}: " . $e->getMessage());
-                continue;
             }
+
+            Log::warning('No se encontró la carpeta Enviados.');
+        } finally {
+            $client->disconnect();
         }
-        
-        \Log::warning('No se encontró carpeta Enviados válida');
-        return false;
     }
 
     /**
@@ -396,10 +386,13 @@ class CorreoController extends Controller
      */
     public function delete($uid)
     {
-        if (!Session::has('webmail_password')) return redirect()->route('admin.webmail.login');
+        $password = $this->webmailPassword();
+        if ($password === null) {
+            return redirect()->route('admin.webmail.login');
+        }
 
         try {
-            $client = $this->makeClient(Session::get('webmail_email'), Session::get('webmail_password'));
+            $client = $this->makeClient(auth()->user()->email, $password);
             $client->connect();
             $folder = $client->getFolder('INBOX');
             
@@ -409,7 +402,9 @@ class CorreoController extends Controller
             return redirect()->route('admin.webmail.index')->with('success', 'Mensaje eliminado.');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'No se pudo eliminar: ' . $e->getMessage());
+            Log::warning('No se pudo eliminar el mensaje del webmail.', ['exception_type' => $e::class]);
+
+            return back()->with('error', 'No se pudo eliminar el mensaje.');
         }
     }
 
@@ -418,7 +413,10 @@ class CorreoController extends Controller
      */
     public function deleteConversation(Request $request)
     {
-        if (!Session::has('webmail_password')) return redirect()->route('admin.webmail.login');
+        $password = $this->webmailPassword();
+        if ($password === null) {
+            return redirect()->route('admin.webmail.login');
+        }
 
         $uids = $request->input('uids', []);
         
@@ -427,7 +425,7 @@ class CorreoController extends Controller
         }
 
         try {
-            $client = $this->makeClient(Session::get('webmail_email'), Session::get('webmail_password'));
+            $client = $this->makeClient(auth()->user()->email, $password);
             $client->connect();
             $folder = $client->getFolder('INBOX');
             
@@ -439,7 +437,7 @@ class CorreoController extends Controller
                     $deletedCount++;
                 } catch (\Exception $e) {
                     // Continuar con el siguiente mensaje
-                    \Log::warning("No se pudo eliminar mensaje UID {$uid}: " . $e->getMessage());
+                    Log::warning('No se pudo eliminar un mensaje del webmail.', ['exception_type' => $e::class]);
                 }
             }
 
@@ -450,24 +448,51 @@ class CorreoController extends Controller
             return redirect()->route('admin.webmail.index')->with('success', $message);
 
         } catch (\Exception $e) {
-            return back()->with('error', 'No se pudo eliminar la conversación: ' . $e->getMessage());
+            Log::warning('No se pudo eliminar la conversación del webmail.', ['exception_type' => $e::class]);
+
+            return back()->with('error', 'No se pudo eliminar la conversación.');
         }
     }
 
-    /**
-     * Helper para crear el cliente IMAP dinámicamente.
-     */
+    private function webmailPassword(): ?string
+    {
+        $encrypted = Session::get('webmail_credentials');
+        if (is_string($encrypted)) {
+            try {
+                $credentials = Crypt::decrypt($encrypted);
+                if ($credentials['email'] === auth()->user()->email && $credentials['expires_at'] > now()->timestamp) {
+                    return $credentials['password'];
+                }
+            } catch (DecryptException) {
+                // La conexión requiere autenticar el buzón de nuevo.
+            }
+        }
+
+        $this->forgetWebmail();
+
+        return null;
+    }
+
+    private function forgetWebmail(): void
+    {
+        Session::forget(['webmail_credentials', 'webmail_email', 'webmail_password']);
+    }
+
     protected function makeClient($email, $password)
     {
-        $cm = new ClientManager();
-        return $cm->make([
-            'host'          => env('IMAP_HOST'),
-            'port'          => env('IMAP_PORT'),
-            'encryption'    => env('IMAP_ENCRYPTION'),
-            'validate_cert' => false, 
-            'username'      => $email,
-            'password'      => $password,
-            'protocol'      => 'imap'
+        $encryption = config('services.webmail.encryption');
+        if (! in_array($encryption, ['ssl', 'tls', 'starttls'], true)) {
+            throw new \RuntimeException('El webmail requiere una conexión IMAP cifrada.');
+        }
+
+        return (new ClientManager())->make([
+            'host' => config('services.webmail.host'),
+            'port' => config('services.webmail.port'),
+            'encryption' => $encryption,
+            'validate_cert' => true,
+            'username' => $email,
+            'password' => $password,
+            'protocol' => 'imap',
         ]);
     }
 }

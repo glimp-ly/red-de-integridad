@@ -23,7 +23,7 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
-        if ($request->is('api/*', 'oece/proveedor', 'oece/proveedor/*')) {
+        if ($request->is('api/*', 'oece/proveedor', 'oece/proveedor/*', 'correo', 'correo/*')) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 
