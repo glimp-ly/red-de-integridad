@@ -39,3 +39,6 @@ __pycache__/
 
 # Documentos PDF de referencia (pesados, no versionar)
 /documentos/
+
+# Binarios locales de Composer
+composer.phar

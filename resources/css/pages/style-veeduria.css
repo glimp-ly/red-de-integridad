@@ -353,6 +353,7 @@
 .franja-mef { --franja-accent: var(--verde-dark); }
 .franja-infobras { --franja-accent: var(--naranja); }
 .franja-oece { --franja-accent: var(--marron); }
+.franja-seace { --franja-accent: var(--verde-dark); }
 .franja-dji { --franja-accent: var(--azul); }
 .franja-mef-api { --franja-accent: #475569; }
 

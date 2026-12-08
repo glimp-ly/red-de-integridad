@@ -519,7 +519,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 list.append(card);
             }
 
-            appendSeaceMapa(body, fullData);
             const { actionsBar, morePanel } = buildExpandableSection(
                 'infobras',
                 [list],
@@ -587,8 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     ),
                 ];
 
-                appendSeaceMapa(body, fullData);
-            const { actionsBar, morePanel } = buildExpandableSection(
+                const { actionsBar, morePanel } = buildExpandableSection(
                     'oece',
                     detailNodes,
                     [

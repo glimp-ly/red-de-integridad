@@ -541,3 +541,83 @@ test('respalda metadatos y devengado acumulado desde Datos Abiertos del MEF cuan
         ->assertJsonPath('fuentes.presupuesto.datos.0.pim_anio_vigente_soles', 9826)
         ->assertJsonPath('fuentes.presupuesto.datos.0.devengado_acumulado_soles', 1001826);
 });
+
+test('enriquece contratos SEACE con metadatos HTTPS y distingue requiere_vinculo vs ok', function () {
+    Http::fake([
+        '*Navegar_7.aspx*' => Http::response(htmlNavegar7Vacio()),
+        '*Buscar_1.aspx*' => Http::response('<html><body>Sin coincidencias</body></html>'),
+        '*traeDetInvSSI' => Http::sequence()
+            ->push([[
+                'CODIGO_UNICO' => 2518752,
+                'COD_SNIP' => '345678',
+                'NOMBRE_INVERSION' => 'MEJORAMIENTO VIAL',
+                'ENTIDAD' => 'GOBIERNO REGIONAL DE LAMBAYEQUE',
+                'ESTADO' => 'ACTIVO',
+                'COSTO_ACTUALIZADO' => 950000,
+            ]])
+            ->push([[
+                'CODIGO_UNICO' => 2518753,
+                'COD_SNIP' => null,
+                'NOMBRE_INVERSION' => 'SIN SNIP SIN CONTRATO',
+                'ENTIDAD' => 'ENTIDAD SIN SNIP',
+                'ESTADO' => 'ACTIVO',
+                'COSTO_ACTUALIZADO' => 100000,
+            ]])
+            ->push([[
+                'CODIGO_UNICO' => 2518754,
+                'COD_SNIP' => null,
+                'NOMBRE_INVERSION' => 'SIN SNIP CON CONTRATO',
+                'ENTIDAD' => 'ENTIDAD CON CONTRATO',
+                'ESTADO' => 'ACTIVO',
+                'COSTO_ACTUALIZADO' => 200000,
+            ]]),
+        '*traeDevengSSI' => Http::response([]),
+        '*Mapa/busqueda/obras*' => Http::response(['Code' => 0, 'Result' => []]),
+        '*traeContratoSeaceDWH' => Http::sequence()
+            ->push([
+                [
+                    'COD_CONVOCATORIA' => '998877',
+                    'NOMENCLATURA' => 'LP-SM-1-2026-GR.LAMB',
+                    'FEC_CONVOCATORIA' => '2026-03-10',
+                    'OBJETO_CONTRATAC' => 'Obra',
+                    'DES_PROCESO' => 'EJECUCION DE OBRA',
+                    'DES_ITEM' => 'TRAMO I',
+                    'NUM_CONTRATO' => '001-2026',
+                    'NOM_CONTRATISTA' => 'CONSORCIO NORTE',
+                    'MTO_TOTAL' => '850000.50',
+                    'FEC_SUSCRIPCION' => '2026-04-01',
+                    'URL_CONTRATO' => 'https://prod2.seace.gob.pe/contrato/1.pdf',
+                ],
+                [
+                    'NUM_CONTRATO' => '002-2026',
+                    'NOM_CONTRATISTA' => 'CONSORCIO INSEGURO',
+                    'MTO_TOTAL' => '12000',
+                    'URL_CONTRATO' => 'javascript:alert(1)',
+                ],
+            ])
+            ->push([])
+            ->push([[
+                'NUM_CONTRATO' => '003-2026',
+                'NOM_CONTRATISTA' => 'CONSORCIO SIN SNIP',
+                'MTO_TOTAL' => '50000',
+                'URL_CONTRATO' => '//prod2.seace.gob.pe/contrato/3.pdf',
+            ]]),
+        '*BusquedaInformesCGR.ashx*' => Http::response([]),
+    ]);
+
+    $this->getJson('/api/proyectos/2518752?year=2026')->assertOk()
+        ->assertJsonPath('fuentes.seace.estado', 'ok')
+        ->assertJsonPath('fuentes.seace.snip', '345678')
+        ->assertJsonPath('fuentes.seace.entidad', 'GOBIERNO REGIONAL DE LAMBAYEQUE')
+        ->assertJsonPath('fuentes.seace.datos.0.convocatoria', '998877')
+        ->assertJsonPath('fuentes.seace.datos.0.nomenclatura', 'LP-SM-1-2026-GR.LAMB')
+        ->assertJsonPath('fuentes.seace.datos.0.url_contrato', 'https://prod2.seace.gob.pe/contrato/1.pdf')
+        ->assertJsonPath('fuentes.seace.datos.1.url_contrato', null);
+
+    $this->getJson('/api/proyectos/2518753?year=2026')->assertOk()
+        ->assertJsonPath('fuentes.seace.estado', 'requiere_vinculo');
+
+    $this->getJson('/api/proyectos/2518754?year=2026')->assertOk()
+        ->assertJsonPath('fuentes.seace.estado', 'ok')
+        ->assertJsonPath('fuentes.seace.datos.0.url_contrato', 'https://prod2.seace.gob.pe/contrato/3.pdf');
+});

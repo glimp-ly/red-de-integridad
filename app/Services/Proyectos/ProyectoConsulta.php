@@ -256,8 +256,8 @@ class ProyectoConsulta
                 'consulta_url' => $url,
                 'snip' => $codSnip !== '0' ? $codSnip : null,
                 'entidad' => $inversion['ENTIDAD'] ?? null,
-                'estado' => $codSnip === '0' ? 'requiere_vinculo' : 'pendiente',
-                'mensaje' => $codSnip === '0'
+                'estado' => ($contratos === [] && $codSnip === '0') ? 'requiere_vinculo' : 'pendiente',
+                'mensaje' => ($contratos === [] && $codSnip === '0')
                     ? 'El SSI-MEF no registra un código SNIP para este CUI, por lo que no es posible vincularlo a contratos SEACE.'
                     : ($contratos === []
                         ? 'SEACE no registra contratos suscritos para el código SNIP de este CUI. Esto no descarta procesos en curso sin contrato.'
